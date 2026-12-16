@@ -1,13 +1,13 @@
-# Video workbench for DeepSeek Harness
+# Video Workbench · dsh-video-workbench
 
 > **Author & copyright holder:** 耳朵Kerber · © 2026 · MIT License
 
-**dsh-video-workbench** adds a **Video workbench** panel to the left sidebar of DeepSeek Harness (DSH). Paste a video link and choose one of two actions:
+**dsh-video-workbench** is a local AI video workbench with a sidebar panel. It works with multiple AI platforms: OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, any custom OpenAI-compatible endpoint, or DeepSeek Harness's own default model. Paste a video link and choose one of two actions:
 
 - **Download video** — save an MP4 (up to 1080p / 720p / best) or an MP3 audio file with local `yt-dlp`.
-- **Learn and analyze** — build a local study kit: subtitles, keyframe contact sheets, a measurable style breakdown, and an optional AI deep reading with DSH's default model or your own OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, or OpenAI-compatible endpoint.
+- **Learn and analyze** — build a local study kit: subtitles, keyframe contact sheets, a measurable style breakdown, and an optional AI deep reading with any supported AI provider.
 
-No build step and no npm dependencies. The local pipeline runs through external tools on your machine (`yt-dlp`, `ffmpeg`, optional `openai-whisper`). AI deep reading defaults to DSH's current model at no extra configuration; API keys for other providers are optional and stored securely in DSH credentials.
+No build step and no npm dependencies. The sidebar plugin runs inside DeepSeek Harness (DSH), while the local pipeline runs through external tools on your machine (`yt-dlp`, `ffmpeg`, optional `openai-whisper`). AI deep reading defaults to DSH's current model at no extra configuration; API keys for other providers are optional and stored securely in DSH credentials.
 
 [中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Publishing notes](PUBLISHING.md)
 

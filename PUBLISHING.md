@@ -3,7 +3,7 @@
 - **GitHub repository:** <https://github.com/2199830642/openVideo> (repository name: `openVideo`)
 - **npm package name:** `dsh-video-workbench`
 - **Maintainer / copyright holder:** 耳朵Kerber (© 2026)
-- **Current version:** 0.3.0 (`main`, tags `v0.2.0` and `v0.3.0`)
+- **Current version:** 0.3.1 (`main`, tags `v0.2.0`, `v0.3.0`, and `v0.3.1`)
 - **CI:** `.github/workflows/ci.yml` runs checks and tests on Ubuntu and Windows, the ffmpeg integration test on Ubuntu, and `npm pack --dry-run`.
 
 ## 1. Pushing future changes

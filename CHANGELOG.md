@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-16
+
+### Changed
+
+- Rebranded the README titles, introductions, package description, and keywords from a DSH-first framing to a provider-neutral **Video Workbench** that works with OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, any OpenAI-compatible endpoint, and DSH's default model. DeepSeek Harness remains documented as the sidebar plugin host and is still required to run the plugin.
+
 ## 0.3.0 — 2026-12-16
 
 AI deep reading is now provider-neutral.

@@ -1,7 +1,7 @@
 {
   "name": "dsh-video-workbench",
-  "version": "0.3.0",
-  "description": "DSH sidebar plugin: paste a video link to download it with yt-dlp, or transcribe and analyze its subtitles, keyframes, and style with Whisper, ffmpeg, and AI deep reading through DSH's default model or OpenAI/ChatGPT, Doubao, DeepSeek, and OpenAI-compatible APIs.",
+  "version": "0.3.1",
+  "description": "AI video workbench: download videos with yt-dlp, transcribe and analyze subtitles, keyframes, and style with Whisper and ffmpeg, and generate AI deep readings via OpenAI/ChatGPT, Doubao, DeepSeek, DSH's default model, or any OpenAI-compatible API (DSH sidebar plugin).",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -14,7 +14,11 @@
     "bilibili",
     "video-downloader",
     "contact-sheet",
-    "style-analysis"
+    "style-analysis",
+    "ai-video",
+    "chatgpt",
+    "openai",
+    "doubao"
   ],
   "type": "module",
   "main": "index.js",

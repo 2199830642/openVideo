@@ -2,12 +2,12 @@
 
 > **作者与著作权人：耳朵Kerber** · © 2026 · MIT License
 
-给 DeepSeek Harness（DSH）用的左侧栏插件。贴一条视频链接，就可以：
+**dsh-video-workbench** 是一个带侧栏面板的本地 AI 视频工作台，支持多家 AI 平台：OpenAI（ChatGPT API）、豆包（火山方舟）、DeepSeek、任意 OpenAI 兼容接口，以及 DeepSeek Harness 默认模型。贴一条视频链接，就可以：
 
 - **下载视频**：用本机 `yt-dlp` 保存 1080p 内 / 720p / 最高画质 MP4，或仅音频 MP3。
-- **学习并分析**：生成字幕（站方字幕优先，没有时用本机 **OpenAI Whisper** 转写）、关键帧拼图、可量化的视频风格拆解报告；还可以生成 **AI 深度解读**，模型可选 DSH 默认模型，或 OpenAI（ChatGPT API）、豆包（火山方舟）、DeepSeek 及任意 OpenAI 兼容接口。
+- **学习并分析**：生成字幕（站方字幕优先，没有时用本机 **OpenAI Whisper** 转写）、关键帧拼图、可量化的视频风格拆解报告；还可以用任意已支持 AI 平台生成 **AI 深度解读**。
 
-无需构建步骤、零 npm 运行时依赖；AI 解读默认复用 DSH 当前模型，无需额外配置；使用其他模型时 API Key 可选配置并存入 DSH 凭据库。
+无需构建步骤、零 npm 运行时依赖；侧栏插件运行在 DeepSeek Harness（DSH）中；本地流水线通过本机外部工具运行（`yt-dlp`、`ffmpeg`、可选的 `openai-whisper`）。AI 解读默认复用 DSH 当前模型，无需额外配置；使用其他模型时 API Key 可选配置并存入 DSH 凭据库。
 
 [English README](README.md) · [更新记录](CHANGELOG.md) · [发布说明](PUBLISHING.md)
 
