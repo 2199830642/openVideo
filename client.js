@@ -55,7 +55,7 @@ window.__ModuleLoader__.load({
         fieldLang: '转写语言',
         fieldEvery: '抽帧间隔',
         fieldForceWhisper: '忽略站方字幕，强制用 Whisper 转写',
-        fieldUseAi: '学习后生成 AI 深度解读（会把转写稿与统计发给当前默认模型）',
+        fieldUseAi: '学习后生成 AI 深度解读（把转写稿与统计发给当前配置的 AI 模型）',
         optCookiesNone: '不使用',
         optCookiesEdge: '读取 Microsoft Edge cookies',
         optCookiesChrome: '读取 Google Chrome cookies',
@@ -63,7 +63,7 @@ window.__ModuleLoader__.load({
         optHintCookies: 'YouTube 或 B 站高清常需要登录态；读取失败时请改用「不使用」。',
         optHintWhisper: 'Whisper 在本机 CPU 上运行，比直接读站方字幕慢。',
         optHintEvery: '长视频会自动放宽抽帧间隔，最多约 192 张关键帧。',
-        optHintAi: '不勾选则只做本地可量化拆解，不调用模型。',
+        optHintAi: '不勾选则只做本地可量化拆解，不调用模型；模型可在下方「AI 模型设置」切换为 DSH 默认、OpenAI（ChatGPT API）、豆包、DeepSeek 或自定义 OpenAI 兼容接口。',
         downloadTitle: '下载视频',
         downloadDesc: '用 yt-dlp 把视频保存到媒体库，保留标题与元数据。',
         downloadBtn: '开始下载',
@@ -128,7 +128,7 @@ window.__ModuleLoader__.load({
         aiGenerate: '生成 AI 深度解读',
         aiRetry: '重试 AI 深度解读',
         aiWorking: 'AI 正在阅读转写稿并撰写解读…',
-        aiEmptyDesc: '这次学习没有调用模型。点击后会使用当前默认模型，基于转写稿、元数据与指标生成深度风格解读。',
+        aiEmptyDesc: '这次学习没有调用模型。点击后会使用当前配置的 AI 模型（DSH 默认模型，或 OpenAI / 豆包 / DeepSeek 等 API），基于转写稿、元数据与指标生成深度风格解读。',
         aiFailedTitle: '这次没有生成 AI 解读',
         aiErrorLine: '{title}：{error}',
         visualEmpty: '没有采集到画面色彩指标。',
@@ -206,6 +206,39 @@ window.__ModuleLoader__.load({
         historyMore: '仅显示最近 {shown} 条，共 {total} 条。',
         footer: '媒体库：{dir}',
         credit: '© 2026 耳朵Kerber · dsh-video-workbench',
+        aiSettingsTitle: 'AI 模型设置',
+        aiConfigOpen: '配置 AI 模型',
+        aiConfigClose: '收起设置',
+        aiCurrentDsh: '当前：DSH 默认模型（{model}）',
+        aiCurrentApi: '当前：{provider} / {model}',
+        aiDefaultMissing: '未配置 DSH 默认模型',
+        aiProviderLabel: '模型服务',
+        aiProviderDsh: 'DSH 默认模型',
+        aiProviderOpenai: 'OpenAI / ChatGPT API',
+        aiProviderDoubao: '豆包 / 火山方舟',
+        aiProviderDeepseek: 'DeepSeek',
+        aiProviderCustom: '自定义 OpenAI 兼容',
+        aiBaseUrlLabel: 'Base URL',
+        aiBaseUrlPlaceholder: 'https://…/v1',
+        aiModelLabel: '模型',
+        aiModelPlaceholder: '模型名称或推理接入点 ID',
+        aiApiKeyLabel: 'API Key',
+        aiApiKeyPlaceholder: '粘贴 API Key（只保存到 DSH 凭据库，不写入媒体库）',
+        aiApiKeyKeepPlaceholder: '已配置（{source}）；留空保持不变',
+        aiDshHint: '使用 DSH 当前的默认模型，不需要填写 API Key。',
+        aiBaseUrlHint: 'OpenAI 兼容接口根地址；填到 /v1 或 /api/v3 即可，插件会拼接 /chat/completions。',
+        aiApiKeyHint: 'API Key 只保存到 DSH 凭据库；也可以改用环境变量：{envs}。',
+        aiApiKeyOptionalHint: '自定义兼容接口的 API Key 可以留空（例如本地 Ollama / LM Studio）。',
+        aiStoreUnavailable: '当前 DSH 凭据服务不可用，面板不能保存 API Key；请使用环境变量。',
+        aiSave: '保存 AI 设置',
+        aiSaving: '保存中…',
+        aiSaved: 'AI 设置已保存',
+        aiClearKey: '清除 API Key',
+        aiCleared: 'API Key 已清除',
+        aiKeyMissing: '未配置 API Key',
+        aiKeyFromEnv: '来自环境变量 {name}',
+        aiKeyFromCredential: '已保存在 DSH 凭据库',
+        aiNone: '—',
         loadingResult: '正在读取结果…',
       },
       en: {
@@ -248,7 +281,7 @@ window.__ModuleLoader__.load({
         fieldLang: 'Transcription language',
         fieldEvery: 'Frame interval',
         fieldForceWhisper: 'Ignore site subtitles and force Whisper',
-        fieldUseAi: 'Generate an AI deep reading after learning (sends transcript and stats to the current default model)',
+        fieldUseAi: 'Generate an AI deep reading after learning (sends transcript and stats to the configured AI model)',
         optCookiesNone: 'None',
         optCookiesEdge: 'Read Microsoft Edge cookies',
         optCookiesChrome: 'Read Google Chrome cookies',
@@ -256,7 +289,7 @@ window.__ModuleLoader__.load({
         optHintCookies: 'YouTube and higher-quality Bilibili sources often need a sign-in. Use None if browser cookies cannot be read.',
         optHintWhisper: 'Whisper runs on local CPU and is slower than reusing site subtitles.',
         optHintEvery: 'Long videos automatically widen the interval, capped at about 192 keyframes.',
-        optHintAi: 'Uncheck to keep the analysis local and skip any model call.',
+        optHintAi: 'Uncheck to keep the analysis local and skip any model call. Use AI model settings below to switch between DSH default, OpenAI (ChatGPT API), Doubao, DeepSeek, or a custom OpenAI-compatible endpoint.',
         downloadTitle: 'Download video',
         downloadDesc: 'Save the video into the media library with yt-dlp, keeping its metadata.',
         downloadBtn: 'Start download',
@@ -321,7 +354,7 @@ window.__ModuleLoader__.load({
         aiGenerate: 'Generate AI deep reading',
         aiRetry: 'Retry AI deep reading',
         aiWorking: 'AI is reading the transcript and writing the analysis…',
-        aiEmptyDesc: 'This run did not call a model. Use the button to send the transcript, metadata and metrics to the current default model for a deeper style reading.',
+        aiEmptyDesc: 'This run did not call a model. Use the button to send the transcript, metadata and metrics to the configured AI model (DSH default, or OpenAI / Doubao / DeepSeek APIs) for a deeper style reading.',
         aiFailedTitle: 'No AI reading this time',
         aiErrorLine: '{title}: {error}',
         visualEmpty: 'No color metrics were sampled for this video.',
@@ -399,6 +432,39 @@ window.__ModuleLoader__.load({
         historyMore: 'Showing the latest {shown} of {total}.',
         footer: 'Media library: {dir}',
         credit: '© 2026 耳朵Kerber · dsh-video-workbench',
+        aiSettingsTitle: 'AI model settings',
+        aiConfigOpen: 'Configure AI',
+        aiConfigClose: 'Collapse',
+        aiCurrentDsh: 'Current: DSH default model ({model})',
+        aiCurrentApi: 'Current: {provider} / {model}',
+        aiDefaultMissing: 'DSH default model not configured',
+        aiProviderLabel: 'Provider',
+        aiProviderDsh: 'DSH default model',
+        aiProviderOpenai: 'OpenAI / ChatGPT API',
+        aiProviderDoubao: 'Doubao / Volcengine Ark',
+        aiProviderDeepseek: 'DeepSeek',
+        aiProviderCustom: 'Custom OpenAI-compatible',
+        aiBaseUrlLabel: 'Base URL',
+        aiBaseUrlPlaceholder: 'https://.../v1',
+        aiModelLabel: 'Model',
+        aiModelPlaceholder: 'Model name or inference endpoint ID',
+        aiApiKeyLabel: 'API Key',
+        aiApiKeyPlaceholder: 'Paste API key (stored in DSH credentials, never in the media library)',
+        aiApiKeyKeepPlaceholder: 'Configured ({source}); leave blank to keep it',
+        aiDshHint: 'Uses the current DSH default model; no API key is needed.',
+        aiBaseUrlHint: 'Base URL of an OpenAI-compatible API; use the /v1 or /api/v3 root — /chat/completions is appended automatically.',
+        aiApiKeyHint: 'API keys are stored only in DSH credentials; alternatively set an environment variable: {envs}.',
+        aiApiKeyOptionalHint: 'The API key may be left blank for custom compatible endpoints (for example local Ollama / LM Studio).',
+        aiStoreUnavailable: 'DSH credential service is unavailable, so the panel cannot save an API key; use an environment variable instead.',
+        aiSave: 'Save AI settings',
+        aiSaving: 'Saving…',
+        aiSaved: 'AI settings saved',
+        aiClearKey: 'Clear API key',
+        aiCleared: 'API key cleared',
+        aiKeyMissing: 'API key not configured',
+        aiKeyFromEnv: 'from environment variable {name}',
+        aiKeyFromCredential: 'stored in DSH credentials',
+        aiNone: '—',
         loadingResult: 'Loading result…',
       },
     };
@@ -700,7 +766,121 @@ window.__ModuleLoader__.load({
         info.description ? h('p', { className: 'vw-probeDesc' }, info.description) : null);
     }
 
-    function OptionsPanel({ options, setOptions, disabled }) {
+    const AI_PROVIDER_IDS = ['dsh', 'openai', 'doubao', 'deepseek', 'custom'];
+    const AI_PROVIDER_LABEL_KEYS = {
+      dsh: 'aiProviderDsh',
+      openai: 'aiProviderOpenai',
+      doubao: 'aiProviderDoubao',
+      deepseek: 'aiProviderDeepseek',
+      custom: 'aiProviderCustom',
+    };
+
+    function aiProviderLabel(t, id) {
+      return t(AI_PROVIDER_LABEL_KEYS[id] || 'aiProviderCustom');
+    }
+
+    function AiSettings({ ai, disabled, onSaved }) {
+      const t = useT();
+      const [open, setOpen] = useState(false);
+      const [form, setForm] = useState({ provider: 'dsh', baseUrl: '', model: '', apiKey: '' });
+      const [saving, setSaving] = useState(false);
+      const [error, setError] = useState('');
+      const [notice, setNotice] = useState('');
+      const current = ai || { provider: 'dsh', requiresKey: false, presets: [], apiKeyConfigured: false };
+      const presets = Array.isArray(current.presets) ? current.presets : [];
+      useEffect(() => {
+        if (!open) return;
+        setForm({ provider: current.provider || 'dsh', baseUrl: current.baseUrl || '', model: current.model || '', apiKey: '' });
+        setError('');
+        setNotice('');
+      }, [open]);
+
+      const providerName = aiProviderLabel(t, current.provider);
+      const summary = current.provider === 'dsh'
+        ? t('aiCurrentDsh', { model: current.defaultModel || t('aiDefaultMissing') })
+        : t('aiCurrentApi', { provider: providerName, model: current.model || '—' }) + (current.requiresKey && !current.apiKeyConfigured ? ' · ' + t('aiKeyMissing') : '');
+      const sourceText = (source) => {
+        if (!source) return '';
+        if (source === 'credential') return t('aiKeyFromCredential');
+        if (String(source).startsWith('env:')) return t('aiKeyFromEnv', { name: String(source).slice(4) });
+        return String(source);
+      };
+      const update = (key, value) => {
+        setForm((prev) => Object.assign({}, prev, { [key]: value }));
+        setNotice('');
+      };
+      const changeProvider = (id) => {
+        const preset = presets.find((item) => item.id === id);
+        setForm({ provider: id, baseUrl: preset ? (preset.baseUrl || '') : '', model: preset ? (preset.model || '') : '', apiKey: '' });
+        setError('');
+        setNotice('');
+      };
+      const submit = async (clear) => {
+        if (saving) return;
+        setSaving(true);
+        setError('');
+        setNotice('');
+        try {
+          const body = { provider: form.provider, baseUrl: form.baseUrl, model: form.model };
+          if (clear) body.clearApiKey = true;
+          else if (form.apiKey.trim()) body.apiKey = form.apiKey.trim();
+          const data = await api('/ai-config', { method: 'POST', body: JSON.stringify(body) });
+          const next = data.ai || {};
+          if (onSaved) onSaved(next);
+          setForm({ provider: next.provider || form.provider, baseUrl: next.baseUrl || '', model: next.model || '', apiKey: '' });
+          setNotice(clear ? t('aiCleared') : t('aiSaved'));
+        } catch (err) {
+          setError(String(err && err.message ? err.message : err));
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      const preset = presets.find((item) => item.id === form.provider);
+      const envNames = Array.isArray(current.apiKeyEnvCandidates) ? current.apiKeyEnvCandidates.join(', ') : '';
+      const keyPlaceholder = current.apiKeyConfigured && current.provider === form.provider
+        ? t('aiApiKeyKeepPlaceholder', { source: sourceText(current.apiKeySource) || t('aiKeyFromCredential') })
+        : t('aiApiKeyPlaceholder');
+      return h('div', { className: 'vw-aiSettings' },
+        h('div', { className: 'vw-aiSettingsHead' },
+          h('div', { className: 'vw-aiSettingsInfo' },
+            h('div', { className: 'vw-blockLabel' }, t('aiSettingsTitle')),
+            h('div', { className: 'vw-aiSettingsSummary' }, summary)),
+          h('button', { type: 'button', className: 'vw-linkBtn', onClick: () => setOpen((value) => !value), 'aria-expanded': open },
+            t(open ? 'aiConfigClose' : 'aiConfigOpen'))),
+        open ? h('div', { className: 'vw-aiForm' },
+          h('label', { className: 'vw-field' },
+            h('span', { className: 'vw-fieldLabel' }, t('aiProviderLabel')),
+            h('select', { className: 'vw-select', value: form.provider, disabled: disabled || saving, onChange: (e) => changeProvider(e.target.value) },
+              AI_PROVIDER_IDS.map((id) => h('option', { key: id, value: id }, aiProviderLabel(t, id))))),
+          form.provider === 'dsh'
+            ? h('p', { className: 'vw-aiHint' }, t('aiDshHint'))
+            : h(React.Fragment, null,
+              h('label', { className: 'vw-field' },
+                h('span', { className: 'vw-fieldLabel' }, t('aiBaseUrlLabel')),
+                h('input', { className: 'vw-textInput', type: 'url', value: form.baseUrl, placeholder: (preset && preset.baseUrl) || t('aiBaseUrlPlaceholder'), disabled: disabled || saving, onChange: (e) => update('baseUrl', e.target.value) })),
+              h('label', { className: 'vw-field' },
+                h('span', { className: 'vw-fieldLabel' }, t('aiModelLabel')),
+                h('input', { className: 'vw-textInput', type: 'text', value: form.model, placeholder: (preset && preset.model) || t('aiModelPlaceholder'), disabled: disabled || saving, onChange: (e) => update('model', e.target.value) })),
+              h('label', { className: 'vw-field' },
+                h('span', { className: 'vw-fieldLabel' }, t('aiApiKeyLabel')),
+                h('input', { className: 'vw-textInput', type: 'password', autoComplete: 'off', value: form.apiKey, placeholder: keyPlaceholder, disabled: disabled || saving, onChange: (e) => update('apiKey', e.target.value) })),
+              h('div', { className: 'vw-aiHints' },
+                h('span', null, t('aiBaseUrlHint')),
+                preset && !preset.requiresKey ? h('span', null, t('aiApiKeyOptionalHint')) : null,
+                envNames ? h('span', null, t('aiApiKeyHint', { envs: envNames })) : null,
+                ai && !current.credentialStoreAvailable ? h('span', null, t('aiStoreUnavailable')) : null)),
+          error ? h('div', { className: 'vw-inlineError', role: 'alert' }, h(Icon, { name: 'alert', size: 15 }), h('span', null, error)) : null,
+          notice ? h('div', { className: 'vw-aiNotice', role: 'status' }, notice) : null,
+          h('div', { className: 'vw-aiActions' },
+            h('button', { type: 'button', className: 'vw-btn vw-btn-primary vw-btn-sm', disabled: disabled || saving, onClick: () => submit(false) },
+              saving ? h(Spinner, { small: true }) : null, saving ? t('aiSaving') : t('aiSave')),
+            form.provider !== 'dsh' && current.provider === form.provider && current.apiKeyConfigured
+              ? h('button', { type: 'button', className: 'vw-btn vw-btn-secondary vw-btn-sm', disabled: disabled || saving, onClick: () => submit(true) }, t('aiClearKey'))
+              : null)) : null);
+    }
+
+    function OptionsPanel({ options, setOptions, disabled, ai, onAiSaved }) {
       const t = useT();
       const update = (key, value) => setOptions((prev) => Object.assign({}, prev, { [key]: value }));
       const everyValues = [2, 3, 5, 8].includes(Number(options.every)) ? [2, 3, 5, 8] : [2, 3, 5, 8, Number(options.every)];
@@ -736,6 +916,7 @@ window.__ModuleLoader__.load({
           h('label', { className: 'vw-checkRow' },
             h('input', { type: 'checkbox', className: 'vw-check', checked: options.useAi, disabled, onChange: (e) => update('useAi', e.target.checked) }),
             h('span', null, t('fieldUseAi')))),
+        h(AiSettings, { ai, disabled, onSaved: onAiSaved }),
         h('div', { className: 'vw-optHints' },
           h('span', null, t('optHintCookies')),
           h('span', null, t('optHintWhisper')),
@@ -870,7 +1051,7 @@ window.__ModuleLoader__.load({
       const aiSection = h(Section, { title: t('aiTitle'), className: 'vw-aiSection' },
         result.ai && result.ai.text
           ? h('div', null,
-            h('div', { className: 'vw-aiMeta' }, h(Icon, { name: 'sparkles', size: 14 }), t('aiModel', { model: (result.ai.provider || '') + ' / ' + (result.ai.model || '') })),
+            h('div', { className: 'vw-aiMeta' }, h(Icon, { name: 'sparkles', size: 14 }), t('aiModel', { model: ((result.ai.providerLabel || result.ai.provider || '') + ' / ' + (result.ai.model || '')) })),
             h(RichText, { text: result.ai.text }))
           : h('div', { className: 'vw-aiEmpty' },
             aiErrorText
@@ -1190,6 +1371,10 @@ window.__ModuleLoader__.load({
         }
       }, []);
 
+      const handleAiSaved = useCallback((ai) => {
+        setState((prev) => (prev ? Object.assign({}, prev, { ai }) : prev));
+      }, []);
+
       const loadResult = useCallback(async (id, opts) => {
         if (!id) return;
         const seq = ++loadSeq.current;
@@ -1406,7 +1591,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'vw-linkBtn', onClick: () => setAdvancedOpen((value) => !value), 'aria-expanded': advancedOpen },
                 h(Icon, { name: 'chevron', size: 15, className: 'vw-advChevron' + (advancedOpen ? ' is-open' : '') }), t('advanced')),
               h('span', { className: 'vw-advSummary', title: optionsSummary(options, t) }, optionsSummary(options, t))),
-            advancedOpen ? h(OptionsPanel, { options, setOptions, disabled: busy }) : null,
+            advancedOpen ? h(OptionsPanel, { options, setOptions, disabled: busy, ai: state && state.ai, onAiSaved: handleAiSaved }) : null,
             h('div', { className: 'vw-actions' },
               h(ActionCard, {
                 variant: 'download', icon: 'download', title: t('downloadTitle'), desc: t('downloadDesc'),
@@ -1533,6 +1718,18 @@ window.__ModuleLoader__.load({
 .vw-checkRow { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--dsw-alias-label-primary); cursor: pointer; }
 .vw-check { width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); flex: none; }
 .vw-optHints { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--dsw-alias-border-l1); font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+.vw-aiSettings { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--dsw-alias-border-l1); }
+.vw-aiSettingsHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.vw-aiSettingsInfo { min-width: 0; }
+.vw-aiSettingsSummary { margin-top: 3px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.vw-aiForm { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.vw-aiHint { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.55; }
+.vw-aiHints { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-tertiary); }
+.vw-aiActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vw-aiNotice { font-size: 12px; color: var(--dsw-alias-label-primary); }
+.vw-textInput { height: 34px; width: 100%; min-width: 0; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 12.5px; outline: none; }
+.vw-textInput::placeholder { color: var(--dsw-alias-label-tertiary); opacity: 0.85; }
+.vw-textInput:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
 .vw-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .vw-actionCard { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 15px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); min-width: 0; }
 .vw-actionCard.is-learn { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsw-alias-border-l1)); background: linear-gradient(160deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-1)), var(--dsw-alias-bg-layer-1)); }

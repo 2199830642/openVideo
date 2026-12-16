@@ -5,9 +5,9 @@
 **dsh-video-workbench** adds a **Video workbench** panel to the left sidebar of DeepSeek Harness (DSH). Paste a video link and choose one of two actions:
 
 - **Download video** — save an MP4 (up to 1080p / 720p / best) or an MP3 audio file with local `yt-dlp`.
-- **Learn and analyze** — build a local study kit: subtitles, keyframe contact sheets, a measurable style breakdown, and an optional AI deep reading using DSH's current default model.
+- **Learn and analyze** — build a local study kit: subtitles, keyframe contact sheets, a measurable style breakdown, and an optional AI deep reading with DSH's default model or your own OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, or OpenAI-compatible endpoint.
 
-No API keys of its own, no build step, no npm dependencies. Everything runs through the external tools already on your machine (`yt-dlp`, `ffmpeg`, optional `openai-whisper`) and DSH's own model configuration.
+No build step and no npm dependencies. The local pipeline runs through external tools on your machine (`yt-dlp`, `ffmpeg`, optional `openai-whisper`). AI deep reading defaults to DSH's current model at no extra configuration; API keys for other providers are optional and stored securely in DSH credentials.
 
 [中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Publishing notes](PUBLISHING.md)
 
@@ -22,7 +22,11 @@ No API keys of its own, no build step, no npm dependencies. Everything runs thro
 - **Keyframes and contact sheets**: 4×4 contact sheets with ASCII indexes. Reuses **dsh-bilibili-video-summary**'s helper when that plugin is installed, otherwise uses a bundled pipeline with the same output layout.
 - **Measurable style breakdown**: content form, sampling-based shot-change density, video specs, color palette and brightness/saturation/contrast, speech rate, subtitle length, hook/ending quotes, call-to-action cues, rough top terms, and a reusable imitation guide.
 - **Style report**: Markdown report (`report.md`) plus structured `analysis.json`, `result.json`, `meta.json`.
-- **Optional AI deep reading** (on by default): calls the current default model through DSH's `llm` service with the timestamped transcript (up to ~16,000 characters), metadata and computed metrics. If the model is unavailable, times out (150 s) or errors, the local report is still saved and the panel offers a retry. Uncheck the option to keep everything local.
+- **Optional AI deep reading** (on by default): choose the backend in **Advanced options → AI model settings**:
+  - **DSH default model** (default, no key needed) through DSH's `llm` service.
+  - **OpenAI / ChatGPT API**, **Doubao / Volcengine Ark**, **DeepSeek**, or **custom OpenAI-compatible** Chat Completions APIs, with your own Base URL, model and API key.
+  - The plugin sends the timestamped transcript excerpt (up to ~16,000 characters), metadata and computed metrics. If the model is unavailable, times out (150 s) or errors, the local report is still saved and the panel offers a retry. Uncheck the option to keep everything local.
+  - API keys are stored in DSH's credential store (`dsh-video-workbench/ai-<provider>`) or read from environment variables; they are never written to the media library, `ai-config.json`, or generated results.
 - **Agent tool** `video_workbench` with the same operations (`status`, `probe`, `download`, `learn`, `job_status`, `cancel`, `result`, `deep_analyze`).
 - **Bilingual panel chrome** (Chinese / English). Generated analysis, subtitles and reports are currently Chinese.
 
@@ -36,6 +40,7 @@ No API keys of its own, no build step, no npm dependencies. Everything runs thro
 | [`ffmpeg`](https://ffmpeg.org/) + `ffprobe` | learn (frames, color, cuts) and MP4/MP3 conversion | Required for the analysis pipeline. Both usually come with the same ffmpeg package. |
 | [OpenAI Whisper](https://github.com/openai/whisper) | transcribing videos without site subtitles | Optional. Install `openai-whisper` so `whisper` is on `PATH`, or point `whisperPython` / `whisperCommand` at your installation. Without it, videos with site subtitles still learn normally; videos without subtitles still get frames and metadata with a warning. |
 | [dsh-bilibili-video-summary](https://www.npmjs.com/package/dsh-bilibili-video-summary) | reusing its keyframe/contact-sheet helper | Optional. If absent the plugin uses its built-in frames pipeline (`lib/frames.js`). |
+| OpenAI / Doubao / DeepSeek / custom API key | AI deep reading through a non-DSH provider | Optional. Use DSH's default model with no key, or configure a provider and API key in the panel. The key is stored in DSH's credential store or provided through an environment variable. |
 
 Whisper runs on CPU by default in a typical `openai-whisper` install, so a 1-minute video can take about a minute. The `small` model is used by default (change with `whisperModel`).
 
@@ -72,11 +77,11 @@ pip install -U openai-whisper   # optional
 
 ### From GitHub (recommended)
 
-Once this repository is pushed to GitHub (see [PUBLISHING.md](PUBLISHING.md)):
+Repository: [`2199830642/openVideo`](https://github.com/2199830642/openVideo).
 
-1. Open **Plugins → Add plugin** in DSH and paste the repository URL, e.g. `https://github.com/<you>/dsh-video-workbench`, or install from the CLI:
+1. Open **Plugins → Add plugin** in DSH and paste the repository URL, e.g. `https://github.com/2199830642/openVideo`, or install from the CLI:
    ```bash
-   dsh plugin --profile desktop add github:<you>/dsh-video-workbench
+   dsh plugin --profile desktop add github:2199830642/openVideo
    ```
    Use your DSH profile name if it is not `desktop` (for example `web`). No build step is required.
 2. Enable the bundle if DSH asks, then reload/restart DSH.
@@ -85,7 +90,7 @@ Once this repository is pushed to GitHub (see [PUBLISHING.md](PUBLISHING.md)):
 ### From a local clone
 
 ```bash
-git clone https://github.com/<you>/dsh-video-workbench.git
+git clone https://github.com/2199830642/openVideo.git
 ```
 
 Then either use **Plugins → Add plugin → local directory** and pick the clone folder, or run DSH's plugin CLI with the local directory as target (or with `plugin_manager install_bundle` when using the agent tool). After editing the source, disable and re-enable the bundle (or restart DSH) so the host loads the fresh modules.
@@ -113,6 +118,7 @@ The package name `dsh-video-workbench` was unclaimed on npm at the time of writi
    - Frame interval: every 2 / 3 / 5 / 8 seconds (auto-widened for long videos, about 192 frames max).
    - Ignore site subtitles and force Whisper.
    - Generate an AI deep reading (checked by default).
+   - **AI model settings**: switch between DSH default, OpenAI / ChatGPT API, Doubao / Volcengine Ark, DeepSeek, and custom OpenAI-compatible; fill Base URL, model, and API key. The panel shows which provider is currently configured and whether it is ready.
 6. Follow progress in the job card; cancel any time. When finished, the result opens with four tabs:
    - **Style**: one-line style, tags, metrics, content structure, color palette and contact sheets, imitation guide, AI deep reading.
    - **Subtitles**: source, language, segment count, text volume, speech rate, SRT/TXT downloads, timeline preview.
@@ -168,9 +174,45 @@ When `dsh-bilibili-video-summary` is installed in the same DSH profile (or `summ
 
 The plugin does not require the other plugin's `video_material` tool or skill; it only reuses the material helper. The step-by-step AI prompt follows the same "conclusion first, distinguish fact from inference, mark uncertainties" approach.
 
+## AI model providers (ChatGPT API, Doubao, DeepSeek, custom)
+
+The **AI deep reading** can use five backends. Pick one in **Advanced options → AI model settings**; the choice is saved in the media library's non-secret `ai-config.json`. You can also pre-configure it with plugin config or environment variables.
+
+| Provider | Preset Base URL | Model notes | API key source |
+| --- | --- | --- | --- |
+| DSH default model | — | Uses the model selected in DSH (`agentDefaultModel`) | Not needed |
+| OpenAI / ChatGPT API | `https://api.openai.com/v1` | Default preset example `gpt-4o-mini`; editable — enter any model available to your account | Panel → stored in DSH credentials; or `OPENAI_API_KEY` |
+| Doubao / Volcengine Ark | `https://ark.cn-beijing.volces.com/api/v3` | Required; enter a supported model name or an Ark inference endpoint ID (often starts with `ep-`) | Panel → DSH credentials; or `ARK_API_KEY`, `DOUBAO_API_KEY`, `VOLCENGINE_API_KEY` |
+| DeepSeek | `https://api.deepseek.com/v1` | Default `deepseek-chat` | Panel → DSH credentials; or `DEEPSEEK_API_KEY` |
+| Custom OpenAI-compatible | — (required) | Required; the model id for your gateway/local server | Optional; `VIDEO_WORKBENCH_AI_API_KEY` if needed |
+
+Notes:
+
+- **ChatGPT API vs ChatGPT subscription:** the plugin calls the OpenAI API (Chat Completions). A ChatGPT web subscription is not an API key; create an API key on the OpenAI platform and use it here.
+- **Doubao:** in the Volcengine Ark console create an API key and an inference endpoint (or choose a model ID available to your account/region); enter the model/endpoint ID in the model field. Ark's OpenAI-compatible root is usually `https://ark.cn-beijing.volces.com/api/v3`.
+- **Custom endpoints:** any OpenAI-compatible `POST /chat/completions` service works (for example Ollama, LM Studio, OpenRouter, OneAPI/LiteLLM gateways). Enter the root URL (commonly ending in `/v1`); `/chat/completions` is appended automatically. Leaving the API key blank is supported for keyless local servers.
+- **Base URL format:** enter `http://` or `https://` root URLs up to `/v1` / `/api/v3`; credentials in URLs are rejected. A full URL already ending in `/chat/completions` is accepted as-is.
+- **Model names change over time and vary by account/region.** If you get a 404 or "model not found", update the model string, or for Doubao use the exact inference endpoint ID.
+- The direct API call sends the system prompt and the same transcript/metadata/metrics package described in [Privacy and data boundaries](#privacy-and-data-boundaries) straight to the selected provider. It does not use DSH's `llm` routing for non-DSH providers.
+- If you switch providers, each provider's stored credential record is kept separately; **Clear API key** removes only the current provider's record for this plugin.
+
+### Environment-based configuration
+
+Environment variables are read by the DSH host process and are a good fit for shared machines or CI. The stored panel choice, if present, overrides config/environment for provider/base URL/model; API keys are resolved per request (credential record first, then the named variable, the provider's usual variables, and `VIDEO_WORKBENCH_AI_API_KEY`).
+
+```bash
+# Example: use Doubao with environment credentials (restart DSH after changing env)
+VIDEO_WORKBENCH_AI_PROVIDER=doubao
+VIDEO_WORKBENCH_AI_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+VIDEO_WORKBENCH_AI_MODEL=ep-your-endpoint-id
+ARK_API_KEY=your-ark-api-key
+```
+
+`aiApiKeyEnv` / `VIDEO_WORKBENCH_AI_API_KEY_ENV` can name a custom environment variable to check first. API keys must not be placed in the plugin config or `ai-config.json`.
+
 ## Configuration
 
-Tunable values can be set in the plugin row's `config` (in your DSH profile's `cordis.patch.yml` or config editor) or through environment variables read by the DSH host process. Precedence is roughly: explicit config → environment → portable tools directory → `PATH`.
+Tunable values can be set in the plugin row's `config` (in your DSH profile's `cordis.patch.yml` or config editor) or through environment variables read by the DSH host process. Precedence is roughly: explicit config → environment → portable tools directory → `PATH`. (AI settings saved from the panel live in `<libraryDir>/ai-config.json` and take precedence for provider/base URL/model; API keys live in DSH credential records or environment variables.)
 
 | Config key | Environment variable | Default / meaning |
 | --- | --- | --- |
@@ -187,6 +229,12 @@ Tunable values can be set in the plugin row's `config` (in your DSH profile's `c
 | `summaryHelper` | `VIDEO_WORKBENCH_SUMMARY_HELPER` | Path to `dsh-bilibili-video-summary/lib/video-material.mjs`, or `builtin` to force the built-in frames pipeline. |
 | `cookiesBrowser` | — | Default browser for yt-dlp cookies (`edge`, `chrome`, `firefox`, `brave`); the panel option overrides it. |
 | `cookiesFile` | — | Netscape-format cookies file passed to yt-dlp when no browser is selected. |
+| `aiProvider` | `VIDEO_WORKBENCH_AI_PROVIDER` | Default provider when no panel choice is saved: `dsh` (default), `openai`, `doubao`, `deepseek`, `custom`. |
+| `aiBaseUrl` | `VIDEO_WORKBENCH_AI_BASE_URL` | Base URL for the provider when no panel choice is saved; empty uses the preset default. |
+| `aiModel` | `VIDEO_WORKBENCH_AI_MODEL` | Model name/endpoint ID when no panel choice is saved; empty uses the preset default (`gpt-4o-mini`, `deepseek-chat`, or empty for Doubao/custom). |
+| `aiApiKeyEnv` | `VIDEO_WORKBENCH_AI_API_KEY_ENV` | Optional environment variable name to check first for the API key. |
+| — | `VIDEO_WORKBENCH_AI_API_KEY` | Generic API key fallback for any API provider (also the usual variable for `custom`). |
+| — | `OPENAI_API_KEY`, `ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY`, `DEEPSEEK_API_KEY` | Provider-specific API key environment variables. |
 
 Example profile patch override:
 
@@ -222,7 +270,8 @@ Precedence inside this layout: `yt-dlp.pyz` is run with the portable Python; Whi
 ## Privacy and data boundaries
 
 - Video downloads, frame extraction, color/scene metrics and Whisper transcription are local. The plugin never uploads your video to an external service.
-- When **AI deep reading** is enabled, the plugin sends the title, uploader, description (truncated), tags, chapters, a timestamped transcript excerpt (up to about 16,000 characters), and computed metrics to the model selected by DSH's `agentDefaultModel` through DSH's own `llm` service. Cancel the AI checkbox to skip this call entirely.
+- When **AI deep reading** is enabled, the plugin sends the title, uploader, description (truncated), tags, chapters, a timestamped transcript excerpt (up to about 16,000 characters), and computed metrics to the selected model. With **DSH default** that goes through DSH's own `llm` service; with **OpenAI / Doubao / DeepSeek / custom** it goes directly to that provider's Chat Completions endpoint. Cancel the AI checkbox to skip the call entirely.
+- **API key handling:** keys entered in the panel are stored as a DSH credential record (`dsh-video-workbench/ai-<provider>`), never in `ai-config.json`, `result.json`, `analysis.json`, reports or job logs. Environment-based keys stay in the host process environment. The panel and agent status only expose whether a key is configured and its source (credential / env variable name), never the value.
 - AI deep reading does **not** send frames or images to the model; its visual remarks are based on computed metrics and are labelled as inference. Check the contact sheets and transcript for yourself.
 - The HTTP API under `/api/video-workbench/*` uses DSH's connection admission (`connection.requestRejection`), serves files only from inside the library directory, and does not expose arbitrary filesystem paths.
 - Disabling the plugin removes the sidebar entry, routes and agent tool; files in the media library remain.
@@ -268,7 +317,9 @@ CI (`.github/workflows/ci.yml`) runs checks and tests on Ubuntu and Windows with
 | Bilibili returns 412 / 567 or times out | Refresh browser cookies, or check your system proxy. A proxy that cannot reach Bilibili's CDN can cause playback/download errors that look like permission failures. |
 | No subtitles in the result | Install `openai-whisper` (or set `whisperPython`/`whisperCommand`), enable **Force Whisper** and learn again. Without Whisper, frames and metadata are still produced with a warning. |
 | Whisper transcription is slow | CPU-only Whisper is slow for long videos. Use site subtitles when available, choose `tiny`/`base` via `whisperModel`, or use a GPU-enabled PyTorch/Whisper installation. |
-| AI deep reading fails or times out | Configure a default model in DSH, check network/account status, then use **Retry AI deep reading** in the result. The local report is already saved. |
+| AI deep reading fails or times out | Check the configured provider in **Advanced options → AI model settings**. With DSH default, configure a default model in DSH. For API providers, check Base URL, model name / Doubao endpoint ID, API key (401), balance/rate limit (429), and network/proxy; then use **Retry AI deep reading** in the result. The local report is already saved. |
+| API key field says "DSH credential service is unavailable" | Save the key through an environment variable instead (e.g. `OPENAI_API_KEY` or `VIDEO_WORKBENCH_AI_API_KEY`) and restart DSH. |
+| 404 / "model not found" with an API provider | Verify the model id (or Doubao inference endpoint ID) and the Base URL root. OpenAI model names change; update the field to a model your account can use. |
 | Opening a GitHub-installed bundle after source changes | Disable and re-enable the bundle or restart DSH; replacing a linked package requires a fresh module load. |
 
 ## Known limitations
@@ -280,6 +331,8 @@ CI (`.github/workflows/ci.yml`) runs checks and tests on Ubuntu and Windows with
 - One download/learning job at a time. Job state is in memory: a page refresh resumes polling, but restarting the DSH host loses a running job. Re-running a URL reuses an already downloaded video; failed/cancelled re-runs restore the previous derived artifacts (temporary `.staging-*` / `.backup-*` folders may remain only after a hard crash and can be deleted).
 - The built-in player/download link streams large videos through the local HTTP API; for multi-GB files open the media library folder directly.
 - Not tested with all yt-dlp sites. The current live test target has been Bilibili; YouTube and other sites inherit yt-dlp's requirements (cookies, JS runtime, etc.).
+- Direct API providers use the OpenAI-compatible Chat Completions protocol (non-streaming); provider-specific features, Azure-native routes and Responses-only models are not handled. OpenAI's preset default model may need updating over time, and Doubao requires your own endpoint/model ID. Real provider calls depend on your API account; the test suite covers the protocol with mocked HTTP responses, while the DSH default model path is covered by live tests.
+- AI responses vary by provider and model; the plugin does not verify factual claims beyond the prompt's "mark uncertainty" instruction.
 
 ## Watermark, attribution and license
 

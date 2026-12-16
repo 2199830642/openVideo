@@ -56,7 +56,7 @@ assert.match(patch, /id:\s*video-workbench/);
 assert.match(patch, /name:\s*['"]?dsh-video-workbench['"]?/);
 
 // Import every runtime module to catch syntax/import errors without spawning subprocesses.
-for (const moduleName of ['proc.js', 'errors.js', 'subtitles.js', 'analyze.js', 'ai.js', 'toolchain.js', 'frames.js', 'service.js', 'http.js', 'tool.js']) {
+for (const moduleName of ['proc.js', 'errors.js', 'brand.js', 'subtitles.js', 'analyze.js', 'ai-providers.js', 'ai.js', 'toolchain.js', 'frames.js', 'service.js', 'http.js', 'tool.js']) {
   await import(pathToFileURL(path.join(ROOT, 'lib', moduleName)).href);
 }
 const host = await import(pathToFileURL(path.join(ROOT, 'index.js')).href);

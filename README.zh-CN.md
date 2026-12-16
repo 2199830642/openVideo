@@ -5,9 +5,9 @@
 给 DeepSeek Harness（DSH）用的左侧栏插件。贴一条视频链接，就可以：
 
 - **下载视频**：用本机 `yt-dlp` 保存 1080p 内 / 720p / 最高画质 MP4，或仅音频 MP3。
-- **学习并分析**：生成字幕（站方字幕优先，没有时用本机 **OpenAI Whisper** 转写）、关键帧拼图、可量化的视频风格拆解报告；还可以调用 DSH 当前默认模型生成 **AI 深度解读**。
+- **学习并分析**：生成字幕（站方字幕优先，没有时用本机 **OpenAI Whisper** 转写）、关键帧拼图、可量化的视频风格拆解报告；还可以生成 **AI 深度解读**，模型可选 DSH 默认模型，或 OpenAI（ChatGPT API）、豆包（火山方舟）、DeepSeek 及任意 OpenAI 兼容接口。
 
-零 npm 运行时依赖、无需构建步骤；不保存自己的 API Key，AI 解读直接走 DSH 的模型配置。
+无需构建步骤、零 npm 运行时依赖；AI 解读默认复用 DSH 当前模型，无需额外配置；使用其他模型时 API Key 可选配置并存入 DSH 凭据库。
 
 [English README](README.md) · [更新记录](CHANGELOG.md) · [发布说明](PUBLISHING.md)
 
@@ -22,7 +22,11 @@
 - **关键帧与拼图**：每 2–8 秒抽帧（长视频自动放宽，最多约 192 帧），拼成 4×4 接触印相纸并输出 ASCII 索引。若同一 DSH 档案里装了 **dsh-bilibili-video-summary**，优先复用它的抽帧/拼图函数；未安装或调用失败时自动使用内置管线（输出格式一致）。
 - **风格拆解**：内容形态、抽样镜头切换密度、画面规格、主色板与亮度/饱和度/对比度、口播速度、字幕句长、开头钩子、推进脉络、收尾与互动引导、粗略高频词、可复用的仿写要点。
 - **报告产物**：`report.md`、`analysis.json`、`result.json`、`meta.json`。
-- **可选 AI 深度解读**（默认开启）：把带时间戳的转写稿（最多约 16000 字符）、元数据和统计指标交给当前默认模型；失败/超时（150 秒）不会丢掉本地结果，可在结果页重试。取消勾选后完全不调用模型。
+- **可选 AI 深度解读**（默认开启）：在「高级选项 → AI 模型设置」中切换后端：
+  - **DSH 默认模型**（默认，无需 API Key），走 DSH 的 `llm` 服务；
+  - **OpenAI / ChatGPT API**、**豆包 / 火山方舟**、**DeepSeek** 或**自定义 OpenAI 兼容** Chat Completions 接口，可填自己的 Base URL、模型名与 API Key。
+  - 启用后会把带时间戳的转写稿摘录（最多约 16000 字符）、元数据和计算指标发给所选模型；失败/超时（150 秒）不会丢掉本地结果，可在结果页重试；取消勾选则完全不调用模型。
+  - API Key 存入 DSH 凭据库（`dsh-video-workbench/ai-<provider>`）或从环境变量读取，不会写入媒体库、`ai-config.json` 或生成结果。
 - **Agent 工具 `video_workbench`**：与面板共用同一套服务，动作有 `status / probe / download / learn / job_status / cancel / result / deep_analyze`。
 - **界面中英双语**：面板框架、按钮、阶段与文件标签支持中文/English；分析正文、字幕和报告目前固定为中文。
 
@@ -36,6 +40,7 @@
 | [`ffmpeg`](https://ffmpeg.org/) + `ffprobe` | 抽帧、色彩/镜头分析、音视频合并与转码 | 学习功能必需，下载 MP4/MP3 也依赖。 |
 | [OpenAI Whisper](https://github.com/openai/whisper) | 无站方字幕时语音转写 | 可选。安装 `openai-whisper` 并确保 `whisper` 在 `PATH` 中，或用 `whisperPython` / `whisperCommand` 指定。没有 Whisper 时，有站方字幕的视频照常学习；无字幕视频仍会生成关键帧和报告，但带一条警告。 |
 | [dsh-bilibili-video-summary](https://www.npmjs.com/package/dsh-bilibili-video-summary) | 复用其抽帧/拼图辅助函数 | 可选。没有它时使用内置 `lib/frames.js`。 |
+| OpenAI / 豆包 / DeepSeek / 自定义 API Key | 用非 DSH 模型做 AI 深度解读 | 可选。用 DSH 默认模型不需要 Key；在面板配置提供商与 API Key，Key 存入 DSH 凭据库或用环境变量。 |
 
 Whisper 常见安装方式是 CPU 推理：1 分钟视频大约需要 1 分钟转写；默认使用 `small` 模型（可用 `whisperModel` 修改）。
 
@@ -72,11 +77,11 @@ pip install -U openai-whisper   # 可选
 
 ### 从 GitHub 安装（推荐）
 
-把本仓库推到 GitHub 后（见 [PUBLISHING.md](PUBLISHING.md)）：
+仓库地址：[`2199830642/openVideo`](https://github.com/2199830642/openVideo)。
 
-1. 在 DSH 里打开 **Plugins → Add plugin**，粘贴仓库地址，例如 `https://github.com/<you>/dsh-video-workbench`；或者用命令行：
+1. 在 DSH 里打开 **Plugins → Add plugin**，粘贴仓库地址，例如 `https://github.com/2199830642/openVideo`；或者用命令行：
    ```bash
-   dsh plugin --profile desktop add github:<you>/dsh-video-workbench
+   dsh plugin --profile desktop add github:2199830642/openVideo
    ```
    如果你的 DSH 档案名不是 `desktop`（例如 `web`），换成对应名字。无需构建步骤。
 2. 如 DSH 询问是否启用，选择启用，然后刷新页面或重启 DSH。
@@ -85,7 +90,7 @@ pip install -U openai-whisper   # 可选
 ### 从本地克隆安装
 
 ```bash
-git clone https://github.com/<you>/dsh-video-workbench.git
+git clone https://github.com/2199830642/openVideo.git
 ```
 
 用 **Plugins → Add plugin → 本地目录** 选择克隆下来的文件夹，或者用 DSH 插件 CLI / 会话里的 `plugin_manager install_bundle` 安装本地目录。改了源码后，把 bundle 关再开（或重启 DSH）让新模块生效。
@@ -113,6 +118,7 @@ dsh plugin --profile desktop add dsh-video-workbench
    - 抽帧间隔：每 2 / 3 / 5 / 8 秒（长视频自动放宽，约 192 帧封顶）。
    - 忽略站方字幕，强制 Whisper。
    - 学习后生成 AI 深度解读（默认勾选）。
+   - **AI 模型设置**：切换 DSH 默认模型 / OpenAI（ChatGPT API）/ 豆包（火山方舟）/ DeepSeek / 自定义 OpenAI 兼容，填 Base URL、模型名、API Key；面板会显示当前配置及是否就绪。
 6. 进度卡片可随时取消。完成后结果页有四个标签：
    - **风格拆解**：一句话风格、标签、指标、内容结构、色板与拼图、仿写要点、AI 深度解读；
    - **字幕文稿**：字幕来源、语言、段数、文本量、口播速度、SRT/TXT 下载、时间轴预览；
@@ -168,9 +174,45 @@ dsh plugin --profile desktop add dsh-video-workbench
 
 本插件不依赖对方的 `video_material` 工具或 skill，只复用素材辅助函数；AI 提示词沿用「结论先行、区分事实与推断、存疑标注」的方法论。
 
+## AI 模型提供商（ChatGPT API、豆包、DeepSeek、自定义）
+
+**AI 深度解读**支持 5 种后端。推荐在面板「高级选项 → AI 模型设置」中切换，选择会保存为媒体库里的非敏感 `ai-config.json`；也可以用插件 config 或环境变量预设。
+
+| 提供商 | 预设 Base URL | 模型填写说明 | API Key 来源 |
+| --- | --- | --- | --- |
+| DSH 默认模型 | — | 使用 DSH 当前选择的模型（`agentDefaultModel`） | 不需要 |
+| OpenAI / ChatGPT API | `https://api.openai.com/v1` | 预设示例 `gpt-4o-mini`，可改成你账号可用的任意模型 | 面板存入 DSH 凭据库；或 `OPENAI_API_KEY` |
+| 豆包 / 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | 必填；填支持的模型名或方舟推理接入点 ID（常见 `ep-` 开头） | 面板存入 DSH 凭据库；或 `ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY` |
+| DeepSeek | `https://api.deepseek.com/v1` | 默认 `deepseek-chat` | 面板存入 DSH 凭据库；或 `DEEPSEEK_API_KEY` |
+| 自定义 OpenAI 兼容 | —（必填） | 必填；填你的网关/本地服务的模型 ID | 可选；需要时用 `VIDEO_WORKBENCH_AI_API_KEY` |
+
+说明：
+
+- **ChatGPT API 与 ChatGPT 会员不同**：插件调用 OpenAI 的 API（Chat Completions）。ChatGPT 网页版会员不能直接当 API Key 用，需要到 OpenAI 平台创建 API Key。
+- **豆包**：在火山方舟控制台创建 API Key，并创建/获取推理接入点（或账号、地域可用的模型 ID）；把模型名或 `ep-...` 接入点 ID 填进模型字段。方舟 OpenAI 兼容接口根地址通常是 `https://ark.cn-beijing.volces.com/api/v3`。
+- **自定义兼容接口**：任何提供 OpenAI 兼容 `POST /chat/completions` 的服务都可以（如 Ollama、LM Studio、OpenRouter、OneAPI/LiteLLM 网关）。根地址一般以 `/v1` 结尾，插件会自动拼 `/chat/completions`。本地无鉴权服务可以把 API Key 留空。
+- **Base URL 格式**：填 `http://` 或 `https://` 开头的根地址，填到 `/v1` 或 `/api/v3` 即可；不接受 URL 内的用户名/密码；如果填了完整的 `/chat/completions` 地址则原样使用。
+- **模型名会随时间和账号/地域变化**：遇到 404 或 “model not found” 时更新模型名；豆包请填准确的推理接入点 ID。
+- 选择非 DSH 提供商后，插件会把系统提示词和同一份转写稿/元数据/指标直接发到该提供商的 Chat Completions 接口，不经过 DSH 的 `llm` 路由。
+- 不同提供商的 API Key 分开保存；点「清除 API Key」只删除当前提供商在本插件下的凭据记录。
+
+### 用环境变量配置
+
+环境变量由 DSH 宿主进程读取，适合共享机器或 CI。面板保存过的选择会覆盖 config/环境变量的 provider/baseUrl/model；API Key 每次请求单独解析（优先 DSH 凭据记录，其次指定变量、该提供商常用变量、`VIDEO_WORKBENCH_AI_API_KEY`）。
+
+```bash
+# 例：豆包 + 环境变量（修改环境变量后需重启 DSH）
+VIDEO_WORKBENCH_AI_PROVIDER=doubao
+VIDEO_WORKBENCH_AI_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+VIDEO_WORKBENCH_AI_MODEL=ep-your-endpoint-id
+ARK_API_KEY=your-ark-api-key
+```
+
+`aiApiKeyEnv` / `VIDEO_WORKBENCH_AI_API_KEY_ENV` 可指定优先检查的自定义环境变量名。API Key 不要写进插件 config 或 `ai-config.json`。
+
 ## 配置
 
-可以在 DSH 档案的 `cordis.patch.yml`（或配置编辑器）里覆盖插件行的 `config`，也可以在启动 DSH 前设置环境变量。优先级大致为：显式 config → 环境变量 → 便携工具目录 → `PATH`。
+可以在 DSH 档案的 `cordis.patch.yml`（或配置编辑器）里覆盖插件行的 `config`，也可以在启动 DSH 前设置环境变量。优先级大致为：显式 config → 环境变量 → 便携工具目录 → `PATH`。（面板保存的 AI 设置位于 `<libraryDir>/ai-config.json`，会优先覆盖 provider/baseUrl/model；API Key 只存在 DSH 凭据记录或环境变量里。）
 
 | 配置项 | 环境变量 | 默认值 / 说明 |
 | --- | --- | --- |
@@ -187,6 +229,12 @@ dsh plugin --profile desktop add dsh-video-workbench
 | `summaryHelper` | `VIDEO_WORKBENCH_SUMMARY_HELPER` | `video-material.mjs` 路径，或写 `builtin` 强制内置抽帧管线 |
 | `cookiesBrowser` | — | yt-dlp 默认读取的浏览器 cookies（`edge` / `chrome` / `firefox` / `brave`），面板选项优先 |
 | `cookiesFile` | — | 未选择浏览器时传给 yt-dlp 的 Netscape 格式 cookies 文件 |
+| `aiProvider` | `VIDEO_WORKBENCH_AI_PROVIDER` | 无面板保存时的默认提供商：`dsh`（默认）/ `openai` / `doubao` / `deepseek` / `custom` |
+| `aiBaseUrl` | `VIDEO_WORKBENCH_AI_BASE_URL` | 无面板保存时的 Base URL；留空用预设默认值 |
+| `aiModel` | `VIDEO_WORKBENCH_AI_MODEL` | 无面板保存时的模型名/接入点 ID；留空用预设默认值（`gpt-4o-mini`、`deepseek-chat`，豆包/自定义为空） |
+| `aiApiKeyEnv` | `VIDEO_WORKBENCH_AI_API_KEY_ENV` | 可选：优先检查的环境变量名 |
+| — | `VIDEO_WORKBENCH_AI_API_KEY` | 通用 API Key 兜底变量（也是 `custom` 的常用变量） |
+| — | `OPENAI_API_KEY`、`ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY`、`DEEPSEEK_API_KEY` | 各提供商专用 API Key 环境变量 |
 
 示例（只改你自己的 DSH 档案 patch，不要改插件仓库里的 patch）：
 
@@ -220,7 +268,8 @@ dsh plugin --profile desktop add dsh-video-workbench
 ## 隐私与数据边界
 
 - 视频下载、抽帧、画面指标与 Whisper 转写都在本机完成，不会把视频上传到外部服务。
-- 开启 **AI 深度解读** 时，插件会把标题、作者、简介（截断）、标签、章节、带时间戳的转写稿摘录（最多约 16000 字符）和计算指标，通过 DSH 自己的 `llm` 服务发送给 `agentDefaultModel` 选中的默认模型。取消勾选即可完全不调用模型。
+- 开启 **AI 深度解读** 时，插件会把标题、作者、简介（截断）、标签、章节、带时间戳的转写稿摘录（最多约 16000 字符）和计算指标发给所选模型。选 **DSH 默认模型** 时通过 DSH 自己的 `llm` 服务；选 **OpenAI / 豆包 / DeepSeek / 自定义** 时直接发到对应提供商的 Chat Completions 接口。取消勾选即可完全不调用模型。
+- **API Key 处理**：面板填写的 Key 作为 DSH 凭据记录（`dsh-video-workbench/ai-<provider>`）保存，不会出现在 `ai-config.json`、`result.json`、`analysis.json`、报告或任务日志里；环境变量形式的 Key 留在宿主进程环境中。面板和 Agent 状态只显示是否已配置及来源（凭据库 / 环境变量名），不会返回值本身。
 - AI 深度解读**不会**把关键帧图片发给模型；它对画面的描述只来自程序指标，并会标注为推断，请对照拼图与字幕原文核查。
 - `/api/video-workbench/*` 路由复用 DSH 的 `connection.requestRejection` 鉴权；文件接口只允许访问媒体库目录内部，不暴露任意路径。
 - 禁用插件会移除侧栏入口、路由和 Agent 工具，但媒体库里的文件保留。
@@ -266,7 +315,9 @@ CI（`.github/workflows/ci.yml`）会在 Ubuntu 与 Windows + Node 22 上运行�
 | B 站 412 / 567 或超时 | 刷新浏览器 cookies，或检查系统代理；无法访问 B 站 CDN 的代理会导致看起来像权限问题的下载错误。 |
 | 结果里没有字幕 | 安装 `openai-whisper`（或配置 `whisperPython`/`whisperCommand`），勾选「强制 Whisper」重新学习；没有 Whisper 时仍会生成关键帧和元数据，并给出警告。 |
 | Whisper 很慢 | CPU 版 Whisper 对长视频较慢；优先用站方字幕，或把 `whisperModel` 换成 `tiny`/`base`，或使用 GPU 版 PyTorch/Whisper。 |
-| AI 深度解读失败/超时 | 在 DSH 里配置好默认模型、检查网络/账号状态，然后在结果页点「重试 AI 深度解读」；本地报告已经保存。 |
+| AI 深度解读失败/超时 | 在「高级选项 → AI 模型设置」检查当前提供商：DSH 默认模型需在 DSH 里配置好默认模型；API 提供商检查 Base URL、模型名/豆包接入点 ID、API Key（401）、额度/限流（429）与网络/代理，然后在结果页点「重试 AI 深度解读」；本地报告已经保存。 |
+| API Key 处提示「DSH 凭据服务不可用」 | 改用环境变量保存 Key（如 `OPENAI_API_KEY` 或 `VIDEO_WORKBENCH_AI_API_KEY`），并重启 DSH。 |
+| API 提供商返回 404 / “model not found” | 检查模型 ID（或豆包推理接入点 ID）与 Base URL 根地址；OpenAI 模型名会变化，请改成账号可用的模型。 |
 | 改了源码后不生效 | 把 bundle 关再开或重启 DSH；本地链接包需要重新加载模块。 |
 
 ## 已知限制
@@ -278,6 +329,8 @@ CI（`.github/workflows/ci.yml`）会在 Ubuntu 与 Windows + Node 22 上运行�
 - 同一时间只运行一个下载/学习任务；任务状态在内存中，刷新页面会继续轮询，但重启 DSH 会丢失正在运行的任务。重跑同一 URL 会复用已下载视频；失败或取消时旧产物会从备份恢复（只有宿主被强制结束才可能留下 `.staging-*` / `.backup-*` 临时目录，可手动删除）。
 - 浏览器下载大视频走本地 HTTP 流式接口；数 GB 的大文件建议直接到媒体库目录取。
 - 未对所有 yt-dlp 站点做实测，目前实时测试目标是 B 站；YouTube 等站点沿用 yt-dlp 自身的 cookies、JS runtime 等要求。
+- 非 DSH 提供商走 OpenAI 兼容 Chat Completions 协议（非流式）；不支持 Azure 原生路由、Responses-only 模型或各家的专有特性。OpenAI 的预设模型名可能需要随时间更新，豆包需要你自己填写接入点/模型 ID。真实 API 调用取决于你的账号；测试套件用模拟 HTTP 响应覆盖了协议逻辑，DSH 默认模型路径有实时测试覆盖。
+- AI 输出因提供商和模型而异；插件只靠提示词要求“存疑标注”，无法核验模型生成内容的事实性。
 
 ## 水印、署名与许可
 

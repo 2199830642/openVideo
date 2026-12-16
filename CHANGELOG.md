@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 — 2026-12-16
+
+AI deep reading is now provider-neutral.
+
+### Added
+
+- **AI model settings** in the panel (Advanced options → AI model settings): choose **DSH default model**, **OpenAI / ChatGPT API**, **Doubao / Volcengine Ark**, **DeepSeek**, or a **custom OpenAI-compatible** endpoint; edit Base URL, model name / Ark inference endpoint ID, and API key.
+- Direct OpenAI-compatible Chat Completions client (`lib/ai.js`) with non-streaming requests, clear HTTP error messages (401/403/404/429/5xx), `max_tokens` ↔ `max_completion_tokens` automatic fallback, content-array parsing, and length/content-filter notes.
+- Provider presets and settings resolution (`lib/ai-providers.js`): per-provider defaults and key environment variables, Base URL validation, `ai-config.json` for non-secret choices, optional keyless custom endpoints (local Ollama/LM Studio etc.).
+- API keys are stored in DSH credential records (`dsh-video-workbench/ai-<provider>`) through the credentials service, or read from environment variables (`OPENAI_API_KEY`, `ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY`, `DEEPSEEK_API_KEY`, `VIDEO_WORKBENCH_AI_API_KEY`, or a custom named variable). Keys are never written into the media library, `ai-config.json`, result JSON, reports or job logs; `/state`, the agent tool status and the panel show only configured state and source.
+- New HTTP route `POST /api/video-workbench/ai-config` (same DSH auth) for saving/clearing provider settings; the `video_workbench` status output now includes a secret-free `ai` summary.
+- Env/config defaults: `VIDEO_WORKBENCH_AI_PROVIDER`, `VIDEO_WORKBENCH_AI_BASE_URL`, `VIDEO_WORKBENCH_AI_MODEL`, `VIDEO_WORKBENCH_AI_API_KEY_ENV` (config: `aiProvider`, `aiBaseUrl`, `aiModel`, `aiApiKeyEnv`).
+- Tests for provider presets/URL validation, env key precedence, Chat Completions payloads and fallbacks, credential storage, env-only keys, and end-to-end deep analysis against a mocked API; README/docs updated (English and Chinese).
+
+### Changed
+
+- `deepAnalyzeWithLlm` accepts a resolved backend; the DSH default path (`agentDefaultModel` + `ctx.llm.stream`) remains the default and is unchanged for existing users.
+- AI result metadata (`result.ai` / `analysis.json` / report) may include a `providerLabel` for direct API providers (e.g. `OpenAI / ChatGPT API`).
+
 ## 0.2.0 — 2026-12-16
 
 First public open-source release. Author and copyright holder: **耳朵Kerber** (© 2026).

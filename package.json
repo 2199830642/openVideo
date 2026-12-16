@@ -1,7 +1,7 @@
 {
   "name": "dsh-video-workbench",
-  "version": "0.2.0",
-  "description": "DSH sidebar plugin: paste a video link to download it with yt-dlp, or transcribe and analyze its subtitles, keyframes, and style with Whisper, ffmpeg and optional AI.",
+  "version": "0.3.0",
+  "description": "DSH sidebar plugin: paste a video link to download it with yt-dlp, or transcribe and analyze its subtitles, keyframes, and style with Whisper, ffmpeg, and AI deep reading through DSH's default model or OpenAI/ChatGPT, Doubao, DeepSeek, and OpenAI-compatible APIs.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -56,5 +56,13 @@
     "node": ">=22"
   },
   "author": "耳朵Kerber",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/2199830642/openVideo.git"
+  },
+  "homepage": "https://github.com/2199830642/openVideo#readme",
+  "bugs": {
+    "url": "https://github.com/2199830642/openVideo/issues"
+  }
 }

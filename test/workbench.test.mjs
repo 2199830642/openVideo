@@ -19,7 +19,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Workbench, normalizeInputUrl, slugifyTitle, hashUrl, summarizeResult } from '../lib/service.js';
 import { parseSubtitleText, toSrt, toTimelineText, pickSubtitleFile, transcriptStats, formatClock } from '../lib/subtitles.js';
 import { buildStyle, buildReportMarkdown } from '../lib/analyze.js';
-import { buildAiPrompt, deepAnalyzeWithLlm } from '../lib/ai.js';
+import { buildAiPrompt, deepAnalyzeWithLlm, deepAnalyzeWithOpenAiCompatible } from '../lib/ai.js';
+import {
+  AI_PRESETS,
+  apiKeyEnvCandidates,
+  chatCompletionsUrl,
+  credentialRecordKey,
+  normalizeBaseUrl,
+  resolveAiSettings,
+  resolveEnvApiKey,
+  validateApiKeyInput,
+} from '../lib/ai-providers.js';
 import { resolveToolchain, whichSync, buildEnv, expandHome } from '../lib/toolchain.js';
 import { planFrameInterval, cellSizeFor, extractFrames, makeContactSheets } from '../lib/frames.js';
 import { registerVideoWorkbenchRoutes } from '../lib/http.js';
@@ -187,6 +197,275 @@ test('AI deep reading streams through the default DSH model and handles errors',
   await assert.rejects(deepAnalyzeWithLlm(makeCtx(null, null), result, { segments: makeSegments() }), /默认模型/);
 });
 
+// --------------------------------------------------------------------------- multi-provider AI (ChatGPT / Doubao / DeepSeek / custom)
+
+test('AI provider presets, URL normalization, and API key env precedence', () => {
+  assert.equal(resolveAiSettings({ saved: null, config: {}, env: {} }).provider, 'dsh');
+  let settings = resolveAiSettings({
+    saved: null, config: { aiProvider: 'doubao', aiBaseUrl: 'https://my-ark.example/api/v3', aiModel: 'ep-123' }, env: {},
+  });
+  assert.equal(settings.provider, 'doubao');
+  assert.equal(settings.baseUrl, 'https://my-ark.example/api/v3');
+  assert.equal(settings.model, 'ep-123');
+  settings = resolveAiSettings({
+    saved: { provider: 'openai', baseUrl: '', model: '' },
+    config: { aiProvider: 'deepseek', aiBaseUrl: 'https://ignored.example' },
+    env: { VIDEO_WORKBENCH_AI_PROVIDER: 'custom' },
+  });
+  assert.equal(settings.provider, 'openai');
+  assert.equal(settings.baseUrl, '');
+  assert.equal(settings.model, '');
+  settings = resolveAiSettings({ saved: null, config: {}, env: { VIDEO_WORKBENCH_AI_PROVIDER: 'deepseek' } });
+  assert.equal(settings.provider, 'deepseek');
+  assert.equal(settings.preset.baseUrl, AI_PRESETS.deepseek.baseUrl);
+
+  assert.equal(normalizeBaseUrl('https://api.openai.com/v1/'), 'https://api.openai.com/v1');
+  assert.equal(chatCompletionsUrl('https://api.openai.com/v1'), 'https://api.openai.com/v1/chat/completions');
+  assert.equal(chatCompletionsUrl('https://ark.cn-beijing.volces.com/api/v3'), 'https://ark.cn-beijing.volces.com/api/v3/chat/completions');
+  assert.equal(chatCompletionsUrl('https://gateway.example/v1/chat/completions'), 'https://gateway.example/v1/chat/completions');
+  assert.throws(() => normalizeBaseUrl('ftp://example.com/v1'), /只支持/);
+  assert.throws(() => normalizeBaseUrl('https://user:pass@example.com/v1'), /用户名或密码/);
+  assert.throws(() => normalizeBaseUrl('not a url'), /合法的网址/);
+  assert.equal(credentialRecordKey('openai'), 'dsh-video-workbench/ai-openai');
+  assert.deepEqual(apiKeyEnvCandidates('doubao'), ['ARK_API_KEY', 'DOUBAO_API_KEY', 'VOLCENGINE_API_KEY', 'VIDEO_WORKBENCH_AI_API_KEY']);
+  assert.equal(resolveEnvApiKey('openai', { OPENAI_API_KEY: 'sk-env' }).value, 'sk-env');
+  assert.equal(resolveEnvApiKey('openai', { OPENAI_API_KEY: 'sk-env' }).source, 'env:OPENAI_API_KEY');
+  const preferred = resolveEnvApiKey('openai', { MY_OPENAI_KEY: 'sk-prefer', OPENAI_API_KEY: 'sk-env' }, 'MY_OPENAI_KEY');
+  assert.equal(preferred.value, 'sk-prefer');
+  assert.equal(preferred.envName, 'MY_OPENAI_KEY');
+  assert.equal(resolveEnvApiKey('custom', { VIDEO_WORKBENCH_AI_API_KEY: 'sk-generic' }).value, 'sk-generic');
+  assert.throws(() => validateApiKeyInput('bad\nkey'), /换行/);
+  assert.equal(validateApiKeyInput('  sk-x  '), 'sk-x');
+});
+
+test('OpenAI-compatible API supports Doubao/OpenAI payloads, token-parameter fallback, and errors', async () => {
+  const calls = [];
+  const okFetch = async (url, init) => {
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    return {
+      ok: true,
+      status: 200,
+      async text() {
+        return JSON.stringify({ choices: [{ message: { content: '## 一句话判断\n测试内容。' }, finish_reason: 'stop' }] });
+      },
+    };
+  };
+  const doubao = await deepAnalyzeWithOpenAiCompatible({
+    provider: 'doubao', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: 'ep-test',
+    apiKey: 'ark-key', prompt: 'prompt-body', fetchImpl: okFetch,
+  });
+  assert.equal(calls[0].url, 'https://ark.cn-beijing.volces.com/api/v3/chat/completions');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.authorization, 'Bearer ark-key');
+  assert.equal(calls[0].body.model, 'ep-test');
+  assert.equal(calls[0].body.max_tokens, 4096);
+  assert.equal(calls[0].body.messages[0].role, 'system');
+  assert.equal(calls[0].body.messages[1].content, 'prompt-body');
+  assert.equal(doubao.text, '## 一句话判断\n测试内容。');
+  assert.equal(doubao.provider, 'doubao');
+
+  const retryCalls = [];
+  const retryFetch = async (url, init) => {
+    retryCalls.push(JSON.parse(init.body));
+    if (retryCalls.length === 1) {
+      return {
+        ok: false, status: 400,
+        async text() {
+          return JSON.stringify({ error: { message: "Unsupported parameter: 'max_completion_tokens' is not supported with this model. Use 'max_tokens' instead." } });
+        },
+      };
+    }
+    return {
+      ok: true, status: 200,
+      async text() { return JSON.stringify({ choices: [{ message: { content: 'ok' }, finish_reason: 'length' }] }); },
+    };
+  };
+  const retried = await deepAnalyzeWithOpenAiCompatible({
+    provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-test', apiKey: 'sk-test', prompt: 'p', fetchImpl: retryFetch,
+  });
+  assert.equal(retryCalls.length, 2);
+  assert.equal(retryCalls[0].max_completion_tokens, 4096);
+  assert.equal(retryCalls[1].max_tokens, 4096);
+  assert.match(retried.text, /长度上限/);
+
+  const arrayContent = await deepAnalyzeWithOpenAiCompatible({
+    provider: 'custom', baseUrl: 'https://gateway.example/v1', model: 'm', apiKey: 'k', prompt: 'p',
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      async text() { return JSON.stringify({ choices: [{ message: { content: [{ type: 'text', text: 'hello ' }, { type: 'text', text: 'world' }] }, finish_reason: 'stop' }] }); },
+    }),
+  });
+  assert.equal(arrayContent.text, 'hello world');
+
+  const errorFetch = async () => ({
+    ok: false, status: 401, async text() { return JSON.stringify({ error: { message: 'Incorrect API key provided' } }); },
+  });
+  await assert.rejects(deepAnalyzeWithOpenAiCompatible({
+    provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-test', apiKey: 'bad-key', prompt: 'p', fetchImpl: errorFetch,
+  }), /鉴权失败/);
+  const timeoutError = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+  await assert.rejects(deepAnalyzeWithOpenAiCompatible({
+    provider: 'custom', baseUrl: 'http://127.0.0.1:1/v1', model: 'm', apiKey: 'k', prompt: 'p',
+    fetchImpl: async () => { throw timeoutError; },
+  }), (error) => error.name === 'TimeoutError');
+});
+
+test('Workbench stores AI keys in DSH credentials and deep-analyzes through an API provider', async () => {
+  await withTempDir(async (root) => {
+    const records = new Map();
+    const credentials = {
+      async readRecord(key) { return records.get(key); },
+      async modifyRecord(key, mutate) {
+        const next = await mutate(records.get(key));
+        if (next !== undefined) records.set(key, next);
+        return records.get(key);
+      },
+      async deleteRecord(key) { records.delete(key); },
+    };
+    const ctx = {
+      get(name) {
+        if (name === 'credentials') return credentials;
+        if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock-default', model: 'default-model' }) };
+        if (name === 'llm') {
+          return {
+            async *stream() {
+              yield { type: 'text-delta', text: 'dsh default reply' };
+              yield { type: 'finish', reason: { kind: 'stop' } };
+            },
+          };
+        }
+        return undefined;
+      },
+    };
+    const wb = new Workbench({ ctx, config: { libraryDir: root }, pluginDir: path.join(root, 'plain-plugin') });
+    let status = await wb.aiStatus();
+    assert.equal(status.provider, 'dsh');
+    assert.equal(status.ready, true);
+    assert.equal(status.defaultModel, 'mock-default / default-model');
+    assert.equal(status.presets.length, 5);
+
+    const saved = await wb.saveAiSettings({ provider: 'doubao', model: 'ep-123', apiKey: 'ark-secret-key' });
+    assert.equal(saved.provider, 'doubao');
+    assert.equal(saved.baseUrl, AI_PRESETS.doubao.baseUrl);
+    assert.equal(saved.model, 'ep-123');
+    assert.equal(saved.apiKeyConfigured, true);
+    assert.equal(saved.apiKeySource, 'credential');
+    assert.equal(saved.ready, true);
+    assert.ok(!JSON.stringify(saved).includes('ark-secret-key'));
+    assert.equal(records.get('dsh-video-workbench/ai-doubao').key, 'ark-secret-key');
+    const configText = await fsp.readFile(path.join(root, 'ai-config.json'), 'utf8');
+    assert.ok(!configText.includes('ark-secret-key'));
+    assert.equal(JSON.parse(configText).provider, 'doubao');
+
+    status = await wb.saveAiSettings({ provider: 'deepseek', apiKey: '' });
+    assert.equal(status.provider, 'deepseek');
+    assert.equal(status.baseUrl, AI_PRESETS.deepseek.baseUrl);
+    assert.equal(status.model, AI_PRESETS.deepseek.model);
+    assert.equal(status.apiKeyConfigured, false);
+    assert.equal(records.get('dsh-video-workbench/ai-doubao').key, 'ark-secret-key');
+
+    status = await wb.saveAiSettings({ provider: 'doubao', baseUrl: AI_PRESETS.doubao.baseUrl, model: 'ep-123', clearApiKey: true });
+    assert.equal(records.has('dsh-video-workbench/ai-doubao'), false);
+    assert.equal(status.apiKeyConfigured, false);
+
+    await assert.rejects(wb.saveAiSettings({ provider: 'doubao', model: '' }), /模型/);
+    await assert.rejects(wb.saveAiSettings({ provider: 'custom', baseUrl: 'ftp://example.com/v1', model: 'm' }), /只支持/);
+    await assert.rejects(wb.saveAiSettings({ provider: 'nope' }), /不支持/);
+
+    status = await wb.saveAiSettings({ provider: 'custom', baseUrl: 'https://my-gateway.example/v1', model: 'my-model' });
+    assert.equal(status.ready, true);
+    assert.equal(status.apiKeyConfigured, false);
+    assert.equal(status.warning, '');
+    const customBackend = await wb.resolveAiBackend();
+    assert.equal(customBackend.mode, 'api');
+    assert.equal(customBackend.apiKey, '');
+    const noKeyFetch = async (url, init) => {
+      assert.equal(init.headers.authorization, undefined);
+      return { ok: true, status: 200, async text() { return JSON.stringify({ choices: [{ message: { content: 'keyless custom reply' }, finish_reason: 'stop' }] }); } };
+    };
+    const keyless = await deepAnalyzeWithOpenAiCompatible({
+      provider: 'custom', baseUrl: customBackend.baseUrl, model: customBackend.model, apiKey: '', prompt: 'p', fetchImpl: noKeyFetch,
+    });
+    assert.equal(keyless.text, 'keyless custom reply');
+
+    // A required-key provider reports the missing key clearly.
+    status = await wb.saveAiSettings({ provider: 'openai', model: 'gpt-test' });
+    assert.equal(status.ready, false);
+    assert.match(status.warning, /API Key/);
+    assert.match(status.warning, /OPENAI_API_KEY/);
+    await assert.rejects(wb.resolveAiBackend(), /API Key/);
+
+    await wb.saveAiSettings({ provider: 'openai', model: 'gpt-test', apiKey: 'sk-openai-secret' });
+    const dir = path.join(root, 'learning', 'item');
+    const segments = makeSegments();
+    const style = buildStyle({
+      meta: { title: '测试视频', uploader: 'a', tags: [], description: '' }, duration: 10, transcript: segments,
+      transcriptMeta: { source: 'whisper', sourceLabel: 'Whisper 转写', engine: 'openai-whisper', lang: 'zh', langLabel: '中文', model: 'small' },
+      videoInfo: null, frames: { count: 0, sheets: [] }, color: null, cuts: null,
+    });
+    const result = makeResultFixture(style, dir);
+    result.relDir = 'learning/item';
+    result.subtitles.fileJson = 'learning/item/transcript.json';
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(path.join(dir, 'transcript.json'), JSON.stringify({ segments }), 'utf8');
+    await wb.persistResult(result, 'item');
+
+    const originalFetch = globalThis.fetch;
+    let fetchCall;
+    globalThis.fetch = async (url, init) => {
+      fetchCall = { url, init };
+      return {
+        ok: true,
+        status: 200,
+        async text() {
+          return JSON.stringify({ choices: [{ message: { content: '## API 解读\n来自 OpenAI 兼容接口。' }, finish_reason: 'stop' }] });
+        },
+      };
+    };
+    try {
+      const analyzed = await wb.deepAnalyzeResult('learn-test');
+      assert.match(analyzed.ai.text, /来自 OpenAI 兼容接口/);
+      assert.equal(analyzed.ai.provider, 'openai');
+      assert.equal(analyzed.ai.providerLabel, 'OpenAI / ChatGPT API');
+      assert.equal(analyzed.ai.model, 'gpt-test');
+      assert.equal(fetchCall.url, 'https://api.openai.com/v1/chat/completions');
+      assert.equal(fetchCall.init.headers.authorization, 'Bearer sk-openai-secret');
+      assert.ok(!JSON.stringify(analyzed).includes('sk-openai-secret'));
+      const reportText = await fsp.readFile(path.join(dir, 'report.md'), 'utf8');
+      assert.ok(reportText.includes('来自 OpenAI 兼容接口'));
+      assert.ok(!reportText.includes('sk-openai-secret'));
+      const savedConfig = await fsp.readFile(path.join(root, 'ai-config.json'), 'utf8');
+      assert.ok(!savedConfig.includes('sk-openai-secret'));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    wb.dispose();
+  });
+});
+
+test('Workbench falls back to env keys and does not persist secrets', async () => {
+  await withTempDir(async (root) => {
+    const previous = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = 'sk-env-only';
+    try {
+      const wb = new Workbench({
+        ctx: { get() { return undefined; } },
+        config: { libraryDir: root }, pluginDir: path.join(root, 'plain-plugin'),
+      });
+      const status = await wb.saveAiSettings({ provider: 'openai', model: 'gpt-env', baseUrl: AI_PRESETS.openai.baseUrl });
+      assert.equal(status.apiKeyConfigured, true);
+      assert.equal(status.apiKeySource, 'env:OPENAI_API_KEY');
+      assert.equal(status.ready, true);
+      assert.ok(!JSON.stringify(status).includes('sk-env-only'));
+      // Without a credentials service, writing a key must fail with an actionable error.
+      await assert.rejects(wb.saveAiSettings({ provider: 'openai', model: 'gpt-env', apiKey: 'sk-new' }), /凭据服务不可用/);
+      wb.dispose();
+    } finally {
+      if (previous === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous;
+    }
+  });
+});
+
 // --------------------------------------------------------------------------- toolchain discovery
 
 test('toolchain resolves a portable tools directory with whisper models', async () => {
@@ -216,7 +495,10 @@ test('toolchain resolves a portable tools directory with whisper models', async 
     assert.equal(chain.libraryDir, path.resolve(libraryDir));
     assert.equal(chain.summaryMode, 'builtin');
     const env = buildEnv(chain);
-    assert.ok(env.PATH.split(path.delimiter).some((part) => part.endsWith(path.join('ffmpeg', 'bin'))));
+    // Windows env keys are case-insensitive and commonly spelled `Path`.
+    const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
+    assert.ok(pathKey, 'buildEnv must include PATH');
+    assert.ok(env[pathKey].split(path.delimiter).some((part) => part.endsWith(path.join('ffmpeg', 'bin'))));
   });
 });
 
@@ -389,6 +671,7 @@ function fakeWorkbench() {
     async state() { return { ok: true, toolchain: { stub: true }, history: [], activeJob: null }; },
     async probe(args) { calls.push(['probe', args]); return { title: 'stub', ...args }; },
     async startJob(args) { calls.push(['startJob', args]); return { id: 'job-1', status: 'queued', ...args }; },
+    async saveAiSettings(args) { calls.push(['saveAiSettings', args]); return { ok: true, provider: args.provider || 'dsh' }; },
     getJob(id) { calls.push(['getJob', id]); return { id: id || 'job-1', status: 'running' }; },
     cancelJob(id) { calls.push(['cancelJob', id]); return { id: id || 'job-1', status: 'cancelled' }; },
     async getResult(id) { calls.push(['getResult', id]); return { id, type: 'learn', title: 'stub' }; },
@@ -460,6 +743,12 @@ test('HTTP routes gate auth, validate requests, and dispatch to the workbench', 
   res = await invokeRoute(h, { method: 'POST', url: '/api/video-workbench/jobs', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'learn', url: 'https://example.com/v', useAi: false }) });
   assert.equal(res.status, 200);
   assert.equal(res.json.job.id, 'job-1');
+  res = await invokeRoute(h, { method: 'POST', url: '/api/video-workbench/ai-config', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'doubao', model: 'ep-123' }) });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.ok, true);
+  assert.deepEqual(wb.calls.at(-1), ['saveAiSettings', { provider: 'doubao', model: 'ep-123' }]);
+  res = await invokeRoute(h, { method: 'GET', url: '/api/video-workbench/ai-config' });
+  assert.equal(res.status, 405);
   res = await invokeRoute(h, { method: 'GET', url: '/api/video-workbench/job?id=job-1' });
   assert.equal(res.json.job.status, 'running');
   res = await invokeRoute(h, { method: 'POST', url: '/api/video-workbench/cancel', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'job-1' }) });
@@ -517,6 +806,10 @@ test('client bundle registers the sidebar entry and main panel through the modul
     assert.ok(effects >= 1);
     assert.equal(locales[0][0], 'dsh-video-workbench');
     assert.ok(locales[0][1].zh.title && locales[0][1].en.title);
+    for (const key of ['aiSettingsTitle', 'aiConfigOpen', 'aiProviderOpenai', 'aiProviderDoubao', 'aiProviderDeepseek', 'aiProviderCustom', 'aiBaseUrlLabel', 'aiModelLabel', 'aiApiKeyLabel', 'aiSave', 'aiClearKey']) {
+      assert.equal(typeof locales[0][1].zh[key], 'string', `zh locale missing ${key}`);
+      assert.equal(typeof locales[0][1].en[key], 'string', `en locale missing ${key}`);
+    }
     const main = registrations.find(([options]) => options.name === 'main');
     const sidebar = registrations.find(([options]) => options.name === 'sidebar.panellist');
     assert.ok(main && sidebar);

@@ -1,59 +1,45 @@
-# Publishing dsh-video-workbench
+# Publishing and releasing dsh-video-workbench
 
-This repository is ready to push: it has an initial commit on `main`, no build step, no lockfile or private paths. Pick a public name such as **dsh-video-workbench**.
+- **GitHub repository:** <https://github.com/2199830642/openVideo> (repository name: `openVideo`)
+- **npm package name:** `dsh-video-workbench`
+- **Maintainer / copyright holder:** 耳朵Kerber (© 2026)
+- **Current version:** 0.3.0 (`main`, tags `v0.2.0` and `v0.3.0`)
+- **CI:** `.github/workflows/ci.yml` runs checks and tests on Ubuntu and Windows, the ffmpeg integration test on Ubuntu, and `npm pack --dry-run`.
 
-## 1. Push to GitHub
+## 1. Pushing future changes
 
-1. Create an **empty** repository on GitHub (no README, no .gitignore, no license), for example `dsh-video-workbench`.
-2. The initial commit is authored as `耳朵Kerber <kerber@users.noreply.github.com>` (placeholder email) and the project copyright is held by 耳朵Kerber. To use your real email (keeping the same author name) or a different maintainer identity, amend before pushing:
+```bash
+cd dsh-video-workbench
+git config user.name "耳朵Kerber"
+git config user.email "<your email or GitHub noreply address>"
+git push origin main
+git push origin --tags
+```
+
+The existing commits are authored as `耳朵Kerber <kerber@users.noreply.github.com>` (placeholder email). Set your own identity for future commits; this repository is already connected to the `origin` remote above.
+
+## 2. Releasing a new version
+
+1. Bump `version` in `package.json` (semver), update `CHANGELOG.md`, and update version references in the docs.
+2. Run `npm run check`, `npm test`, and `npm pack --dry-run`. With ffmpeg installed also run `RUN_TOOL_INTEGRATION=1 npm test` (Windows PowerShell: `$env:RUN_TOOL_INTEGRATION = '1'; npm test`).
+3. Commit, tag, and push:
 
    ```bash
-   git config user.name "耳朵Kerber"
-   git config user.email "you@example.com"
-   git commit --amend --reset-author --no-edit
-   git tag -f -a v0.2.0 -m "dsh-video-workbench v0.2.0"
-   ```
-
-3. In this folder, add the remote and push:
-
-   ```bash
-   git remote add origin git@github.com:<your-account>/dsh-video-workbench.git
-   # HTTPS alternative:
-   # git remote add origin https://github.com/<your-account>/dsh-video-workbench.git
-   git push -u origin main
+   git add -A
+   git commit -m "chore: release vX.Y.Z"
+   git tag -a vX.Y.Z -m "dsh-video-workbench vX.Y.Z"
+   git push origin main
    git push origin --tags
    ```
 
-4. In the GitHub repository settings, add the description and topics, for example:
-   - Description: `Video workbench plugin for DeepSeek Harness (DSH): download videos with yt-dlp, transcribe with Whisper, and analyze style, subtitles and keyframes.`
-   - Topics: `dsh`, `dsh-plugin`, `deepseek-harness`, `video`, `yt-dlp`, `whisper`, `ffmpeg`, `bilibili`, `style-analysis`
-5. Confirm that the **CI** workflow under the Actions tab passes.
+4. Confirm the GitHub Actions CI run for the tag/branch is green.
+5. Optional: regenerate the single-file release artifacts in the project's `04-开源发布/` folder (`git bundle create ... --all` and `git archive --format=zip ... HEAD`).
 
-After the push, DSH users can install from GitHub:
-
-- In DSH: **Plugins → Add plugin** → paste `https://github.com/<your-account>/dsh-video-workbench`
-- Or CLI: `dsh plugin --profile <profile> add github:<your-account>/dsh-video-workbench`
-
-## 2. Optional: update package metadata
-
-Once the repository exists, you can add these fields to `package.json` so npm and DSH show the project links:
-
-```json
-"repository": {
-  "type": "git",
-  "url": "git+https://github.com/<your-account>/dsh-video-workbench.git"
-},
-"homepage": "https://github.com/<your-account>/dsh-video-workbench#readme",
-"bugs": {
-  "url": "https://github.com/<your-account>/dsh-video-workbench/issues"
-}
-```
-
-Commit and push that change. Replace `<your-account>` with the real GitHub account or organization.
+`package.json` already includes the `repository`, `homepage`, and `bugs` fields pointing at <https://github.com/2199830642/openVideo>.
 
 ## 3. Optional: publish to npm
 
-The npm package name `dsh-video-workbench` was unclaimed when this repository was prepared; re-check before publishing. If someone takes it, rename `name` in `package.json` (and `name`/package references in `cordis.patch.yml`, `locale/*.json` descriptions, and the client bundle id in `client.js`).
+The npm package name `dsh-video-workbench` was unclaimed when this repository was prepared; re-check before publishing. If someone takes it, rename `name` in `package.json` (and package references in `cordis.patch.yml`, `locale/*.json` descriptions, and the client bundle id in `client.js`).
 
 ```bash
 npm whoami                      # must be logged in
@@ -64,7 +50,7 @@ npm pack --dry-run              # review the published file list
 npm publish --access public
 ```
 
-Then bump versions with semver, update `CHANGELOG.md`, commit, tag (`vX.Y.Z`), and push tags. DSH users can install the npm release with:
+DSH users can install an npm release with:
 
 ```bash
 dsh plugin --profile <profile> add dsh-video-workbench
