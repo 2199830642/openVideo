@@ -1,0 +1,60 @@
+{
+  "name": "dsh-video-workbench",
+  "version": "0.2.0",
+  "description": "DSH sidebar plugin: paste a video link to download it with yt-dlp, or transcribe and analyze its subtitles, keyframes, and style with Whisper, ffmpeg and optional AI.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "video",
+    "yt-dlp",
+    "whisper",
+    "openai-whisper",
+    "ffmpeg",
+    "bilibili",
+    "video-downloader",
+    "contact-sheet",
+    "style-analysis"
+  ],
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node test/workbench.test.mjs",
+    "check": "node scripts/check.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "author": "耳朵Kerber",
+  "license": "MIT"
+}

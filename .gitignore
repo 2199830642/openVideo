@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+*.tgz
+*.tar.gz
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.video-workbench/
+.test-tmp/

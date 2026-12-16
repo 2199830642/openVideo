@@ -1,0 +1,5 @@
+# dsh-video-workbench —— DSH bundle patch
+# 插入视频学习台插件；未写的配置项在插件代码里使用默认值。
+- insert:
+    - id: video-workbench
+      name: 'dsh-video-workbench'

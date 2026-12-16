@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Video workbench",
+    "description": "Open Video workbench in the left sidebar, paste a video link, then choose Download video or Learn and analyze. Requires local yt-dlp and ffmpeg (on PATH or configured); videos without site subtitles are transcribed with local Whisper (install openai-whisper to enable). Learning produces SRT/TXT subtitles, keyframe contact sheets, and a measurable style report. Frames reuse dsh-bilibili-video-summary when installed, with a built-in fallback otherwise. Optional AI deep reading uses the current default model and sends it the transcript and statistics; uncheck it to skip model calls. The media library defaults to ~/.dsh/video-workbench. Disabling the plugin removes the sidebar entry and tool while keeping library files. Author and copyright holder: 耳朵Kerber (© 2026)."
+  }
+}
