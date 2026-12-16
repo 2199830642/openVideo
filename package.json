@@ -1,7 +1,7 @@
 {
   "name": "dsh-video-workbench",
-  "version": "0.3.1",
-  "description": "AI video workbench: download videos with yt-dlp, transcribe and analyze subtitles, keyframes, and style with Whisper and ffmpeg, and generate AI deep readings via OpenAI/ChatGPT, Doubao, DeepSeek, DSH's default model, or any OpenAI-compatible API (DSH sidebar plugin).",
+  "version": "0.4.0",
+  "description": "Standalone AI video workbench CLI and DeepSeek Harness sidebar plugin: download videos with yt-dlp, transcribe and analyze subtitles, keyframes, and style with Whisper and ffmpeg, and generate AI deep readings via OpenAI/ChatGPT, Doubao, DeepSeek, DSH's default model, or any OpenAI-compatible API.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -28,8 +28,12 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
+  "bin": {
+    "video-workbench": "bin/video-workbench.mjs"
+  },
   "files": [
     "index.js",
+    "bin",
     "lib",
     "client.js",
     "cordis.patch.yml",
@@ -54,7 +58,8 @@
   "scripts": {
     "test": "node test/workbench.test.mjs",
     "check": "node scripts/check.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "cli": "node bin/video-workbench.mjs"
   },
   "engines": {
     "node": ">=22"

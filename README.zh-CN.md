@@ -2,12 +2,12 @@
 
 > **作者与著作权人：耳朵Kerber** · © 2026 · MIT License
 
-**dsh-video-workbench** 是一个带侧栏面板的本地 AI 视频工作台，支持多家 AI 平台：OpenAI（ChatGPT API）、豆包（火山方舟）、DeepSeek、任意 OpenAI 兼容接口，以及 DeepSeek Harness 默认模型。贴一条视频链接，就可以：
+**dsh-video-workbench** 是一个本地 AI 视频工作台，提供两种用法：**独立命令行工具（CLI，无需 DSH）** 和 **DeepSeek Harness（DSH）侧栏插件**。它支持多家 AI 平台：OpenAI（ChatGPT API）、豆包（火山方舟）、DeepSeek、任意 OpenAI 兼容接口，以及在 DSH 内使用 DSH 默认模型。贴一条视频链接，就可以：
 
 - **下载视频**：用本机 `yt-dlp` 保存 1080p 内 / 720p / 最高画质 MP4，或仅音频 MP3。
 - **学习并分析**：生成字幕（站方字幕优先，没有时用本机 **OpenAI Whisper** 转写）、关键帧拼图、可量化的视频风格拆解报告；还可以用任意已支持 AI 平台生成 **AI 深度解读**。
 
-无需构建步骤、零 npm 运行时依赖；侧栏插件运行在 DeepSeek Harness（DSH）中；本地流水线通过本机外部工具运行（`yt-dlp`、`ffmpeg`、可选的 `openai-whisper`）。AI 解读默认复用 DSH 当前模型，无需额外配置；使用其他模型时 API Key 可选配置并存入 DSH 凭据库。
+无需构建步骤、零 npm 运行时依赖；本地流水线通过本机外部工具运行（`yt-dlp`、`ffmpeg`、可选的 `openai-whisper`）。你可以在任意终端或能执行 shell 命令的本地 AI 工具里使用**独立 CLI**，也可以在 DeepSeek Harness（DSH）里安装侧栏插件。
 
 [English README](README.md) · [更新记录](CHANGELOG.md) · [发布说明](PUBLISHING.md)
 
@@ -15,27 +15,28 @@
 
 ## 功能
 
-- **左侧栏入口**：胶片图标「视频学习台」+ 同名主面板；包含链接解析、高级选项、实时进度与取消、结果标签页、最近处理历史。
+- **独立命令行工具（CLI）**（`bin/video-workbench.mjs`，命令 `video-workbench`）：`status`、`list`、`probe`、`download`、`learn`、`result`、`deep-analyze`，支持 `--json` 机器可读输出；在 Windows / macOS / Linux 上无需 DeepSeek Harness 即可运行。
+- **DSH 左侧栏入口**：胶片图标「视频学习台」+ 同名主面板；包含链接解析、高级选项、实时进度与取消、结果标签页、最近处理历史。
 - **链接解析**：标题、作者、时长、站点、播放/点赞、章节、简介与字幕可用性。
 - **下载**：1080p 内 MP4（默认）、720p、最高画质或仅音频 MP3，保存到媒体库并写入元数据。
 - **字幕**：站方字幕优先；没有字幕或勾选「强制 Whisper」时调用本机 Whisper 转写，产物为 `transcript.srt`、`transcript.txt`、`transcript.json`。
 - **关键帧与拼图**：每 2–8 秒抽帧（长视频自动放宽，最多约 192 帧），拼成 4×4 接触印相纸并输出 ASCII 索引。若同一 DSH 档案里装了 **dsh-bilibili-video-summary**，优先复用它的抽帧/拼图函数；未安装或调用失败时自动使用内置管线（输出格式一致）。
 - **风格拆解**：内容形态、抽样镜头切换密度、画面规格、主色板与亮度/饱和度/对比度、口播速度、字幕句长、开头钩子、推进脉络、收尾与互动引导、粗略高频词、可复用的仿写要点。
 - **报告产物**：`report.md`、`analysis.json`、`result.json`、`meta.json`。
-- **可选 AI 深度解读**（默认开启）：在「高级选项 → AI 模型设置」中切换后端：
+- **可选 AI 深度解读**（DSH 面板默认开启；独立 CLI 默认关闭，需显式 `--ai`）：在「高级选项 → AI 模型设置」（DSH 面板）或 `--ai-provider` / 环境变量（CLI）中切换后端：
   - **DSH 默认模型**（默认，无需 API Key），走 DSH 的 `llm` 服务；
   - **OpenAI / ChatGPT API**、**豆包 / 火山方舟**、**DeepSeek** 或**自定义 OpenAI 兼容** Chat Completions 接口，可填自己的 Base URL、模型名与 API Key。
   - 启用后会把带时间戳的转写稿摘录（最多约 16000 字符）、元数据和计算指标发给所选模型；失败/超时（150 秒）不会丢掉本地结果，可在结果页重试；取消勾选则完全不调用模型。
   - API Key 存入 DSH 凭据库（`dsh-video-workbench/ai-<provider>`）或从环境变量读取，不会写入媒体库、`ai-config.json` 或生成结果。
-- **Agent 工具 `video_workbench`**：与面板共用同一套服务，动作有 `status / probe / download / learn / job_status / cancel / result / deep_analyze`。
+- **DSH Agent 工具 `video_workbench`**：与面板共用同一套服务，动作有 `status / probe / download / learn / job_status / cancel / result / deep_analyze`。
 - **界面中英双语**：面板框架、按钮、阶段与文件标签支持中文/English；分析正文、字幕和报告目前固定为中文。
 
 ## 环境要求
 
 | 组件 | 用途 | 说明 |
 | --- | --- | --- |
-| DeepSeek Harness | 运行插件 | 已在 DSH 0.2.x（Windows）实测；遵循标准 bundle + Web slot 接口。 |
-| Node.js ≥ 22 | 宿主 bundle | DSH 自身需要。若 `node` 在 `PATH` 中，yt-dlp 会额外获得 `--js-runtimes node`（YouTube 等站点可能需要）。 |
+| DeepSeek Harness（DSH） | **仅 DSH 侧栏插件需要** | 独立 CLI 不需要。已在 DSH 0.2.x（Windows）实测；遵循标准 bundle + Web slot 接口。 |
+| Node.js ≥ 22 | CLI 与 DSH bundle | DSH 自身需要，独立 CLI 也必须。若 `node` 在 `PATH` 中，yt-dlp 会额外获得 `--js-runtimes node`（YouTube 等站点可能需要）。 |
 | [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) | 解析、下载、学习 | 必需。`PATH` 中可执行的 `yt-dlp`（Windows 需要 `yt-dlp.exe`），或在配置里写明确路径。 |
 | [`ffmpeg`](https://ffmpeg.org/) + `ffprobe` | 抽帧、色彩/镜头分析、音视频合并与转码 | 学习功能必需，下载 MP4/MP3 也依赖。 |
 | [OpenAI Whisper](https://github.com/openai/whisper) | 无站方字幕时语音转写 | 可选。安装 `openai-whisper` 并确保 `whisper` 在 `PATH` 中，或用 `whisperPython` / `whisperCommand` 指定。没有 Whisper 时，有站方字幕的视频照常学习；无字幕视频仍会生成关键帧和报告，但带一条警告。 |
@@ -73,6 +74,56 @@ pip install -U openai-whisper   # 可选
 
 > Windows 上插件只自动发现 `.exe` / `.com`（不能用 shell 安全地直接启动 `.cmd` / `.bat` 转发脚本）。如果 `yt-dlp` 或 `whisper` 只有 `.cmd`，请在配置中填写真正的 `.exe` 路径，或使用下面的便携目录布局。
 
+## 独立 CLI（不需要 DSH）
+
+仓库自带一个零依赖 CLI（`bin/video-workbench.mjs`），使用与 DSH 插件相同的本地流水线，不依赖 DeepSeek Harness。需要 Node.js ≥ 22 和 `yt-dlp`、`ffmpeg`/`ffprobe`（在 PATH 中或通过环境变量配置）；Whisper 可选。支持 **Windows / macOS / Linux**；任何能执行 shell 命令的终端或本地 AI 工具都能调用它。加 `--json` 会在 stdout 输出单个机器可读 JSON（不输出进度）。
+
+```bash
+git clone https://github.com/2199830642/openVideo.git
+cd openVideo
+
+node bin/video-workbench.mjs status
+node bin/video-workbench.mjs probe "https://www.bilibili.com/video/BV..."
+node bin/video-workbench.mjs download "https://www.bilibili.com/video/BV..." --quality 720
+node bin/video-workbench.mjs learn "https://www.bilibili.com/video/BV..." --every 3 --json
+node bin/video-workbench.mjs list
+node bin/video-workbench.mjs result <resultId>
+node bin/video-workbench.mjs deep-analyze <resultId> --json
+node bin/video-workbench.mjs --help
+```
+
+- 可选：在仓库目录执行一次 `npm link`（不会安装依赖），之后可直接用 `video-workbench` 命令；也可以继续用 `node bin/video-workbench.mjs`。
+- 媒体库：`--library <目录>`，或 `VIDEO_WORKBENCH_LIBRARY`，默认 `~/.dsh/video-workbench`（在这个项目的源码布局下使用 `项目-视频学习台/02-媒体库`）。
+- 输出：默认打印人读摘要；`--json` 输出 `{ ok, command, data }` 或失败时 `{ ok: false, error, code }`（退出码 1）。用法错误退出码 2。
+
+### CLI 里的 AI（默认关闭）
+
+**不带 `--ai`（也不运行 `deep-analyze`）时，CLI 不会调用任何 AI API，也不会使用任何 AI API Key / Token。** 它只运行本机工具（yt-dlp、ffmpeg、可选 Whisper）；CLI 的 `learn` 默认 `useAi: false`。
+
+要在 CLI 里生成 AI 深度解读，显式加 `--ai` 并配置一个直连的 **OpenAI 兼容 API 提供商**。独立 CLI 不能使用 DSH 默认模型；API Key 只从**环境变量**读取（不提供命令行 Key 参数），启用 AI 后会按该提供商正常计费：
+
+```bash
+# OpenAI / ChatGPT API
+OPENAI_API_KEY=sk-... node bin/video-workbench.mjs learn "URL" --ai --ai-provider openai --ai-model gpt-4o-mini
+
+# 豆包 / 火山方舟（模型填模型名或推理接入点 ID）
+ARK_API_KEY=... node bin/video-workbench.mjs learn "URL" --ai --ai-provider doubao --ai-model ep-...
+
+# DeepSeek
+DEEPSEEK_API_KEY=... node bin/video-workbench.mjs learn "URL" --ai --ai-provider deepseek
+
+# 自定义 / 本地 OpenAI 兼容接口（本地服务可不填 Key）
+node bin/video-workbench.mjs learn "URL" --ai --ai-provider custom --ai-base-url http://127.0.0.1:11434/v1 --ai-model my-model
+
+# 为已有结果重试/生成 AI 解读
+OPENAI_API_KEY=sk-... node bin/video-workbench.mjs deep-analyze <resultId> --ai-provider openai --ai-model gpt-4o-mini --json
+```
+
+- `--ai-provider` / `--ai-base-url` / `--ai-model` 会作为非敏感设置保存到 `<library>/ai-config.json`。
+- 环境变量：`VIDEO_WORKBENCH_AI_PROVIDER`、`VIDEO_WORKBENCH_AI_BASE_URL`、`VIDEO_WORKBENCH_AI_MODEL`；Key：`OPENAI_API_KEY`、`ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY`、`DEEPSEEK_API_KEY`、`VIDEO_WORKBENCH_AI_API_KEY`。
+- 独立 CLI 没有 DSH 凭据库，面板式保存的 Key 只在 DSH 内有效；CLI 请用环境变量。
+- **平台说明**：CLI 可在任何装得动 Node.js + yt-dlp + ffmpeg 的系统上运行，任何**能执行 shell 的** AI 客户端（本地 Agent、IDE Agent、DSH 等）都可以调用它。ChatGPT、豆包等纯网页版聊天本身不能直接执行你电脑上的命令，若要它们接入，需要能执行命令的客户端或额外套一层 MCP / 远程服务。
+
 ## 安装到 DSH
 
 ### 从 GitHub 安装（推荐）
@@ -103,7 +154,7 @@ dsh plugin --profile desktop add dsh-video-workbench
 
 写这份说明时 `dsh-video-workbench` 在 npm 上还未被占用，发布前请再确认。
 
-## 使用方法
+## 在 DSH 里使用（侧栏插件）
 
 1. 左侧栏点胶片图标打开 **视频学习台**。
 2. 粘贴视频链接（B 站、YouTube、抖音等 yt-dlp 支持的站点）。
@@ -271,6 +322,7 @@ ARK_API_KEY=your-ark-api-key
 - 开启 **AI 深度解读** 时，插件会把标题、作者、简介（截断）、标签、章节、带时间戳的转写稿摘录（最多约 16000 字符）和计算指标发给所选模型。选 **DSH 默认模型** 时通过 DSH 自己的 `llm` 服务；选 **OpenAI / 豆包 / DeepSeek / 自定义** 时直接发到对应提供商的 Chat Completions 接口。取消勾选即可完全不调用模型。
 - **API Key 处理**：面板填写的 Key 作为 DSH 凭据记录（`dsh-video-workbench/ai-<provider>`）保存，不会出现在 `ai-config.json`、`result.json`、`analysis.json`、报告或任务日志里；环境变量形式的 Key 留在宿主进程环境中。面板和 Agent 状态只显示是否已配置及来源（凭据库 / 环境变量名），不会返回值本身。
 - AI 深度解读**不会**把关键帧图片发给模型；它对画面的描述只来自程序指标，并会标注为推断，请对照拼图与字幕原文核查。
+- **独立 CLI**：不带 `--ai`（也不运行 `deep-analyze`）时不会调用任何 AI API、不需要任何 AI API Key，只运行本机工具；带 `--ai` 时才会把转写稿/元数据/指标直接发给 `--ai-provider` 或环境变量指定的提供商，并使用环境变量中的 API Key。CLI **不使用任何 GitHub Token、DSH 登录态或 DSH 凭据库**，也不会调用 GitHub API。
 - `/api/video-workbench/*` 路由复用 DSH 的 `connection.requestRejection` 鉴权；文件接口只允许访问媒体库目录内部，不暴露任意路径。
 - 禁用插件会移除侧栏入口、路由和 Agent 工具，但媒体库里的文件保留。
 
@@ -303,7 +355,17 @@ node scripts/smoke.mjs --url "https://www.bilibili.com/video/BV1g71vzmEf4/" --le
 # 加 --whisper 强制 Whisper；加 --keep 保留临时媒体库方便查看
 ```
 
-CI（`.github/workflows/ci.yml`）会在 Ubuntu 与 Windows + Node 22 上运行检查和测试，在 Ubuntu 上额外安装 ffmpeg 跑集成测试，并执行 `npm pack --dry-run`。
+CLI 快速检查（不需要网络）：
+
+```bash
+node bin/video-workbench.mjs --version
+node bin/video-workbench.mjs --help
+node bin/video-workbench.mjs status --json
+# 真实本地流水线测试（临时媒体库；不带 --ai 不调用任何 AI）：
+node bin/video-workbench.mjs learn "https://www.bilibili.com/video/BV1g71vzmEf4/" --library /tmp/video-library-test --json
+```
+
+CI（`.github/workflows/ci.yml`）会在 Ubuntu 与 Windows + Node 22 上运行检查和测试，在 Ubuntu 上额外安装 ffmpeg 跑集成测试，并执行 `npm pack --dry-run`。单元测试也覆盖 CLI 参数解析与命令分发（含默认不调 AI、AI 未就绪提前报错）。
 
 ## 常见问题
 
@@ -331,6 +393,8 @@ CI（`.github/workflows/ci.yml`）会在 Ubuntu 与 Windows + Node 22 上运行�
 - 未对所有 yt-dlp 站点做实测，目前实时测试目标是 B 站；YouTube 等站点沿用 yt-dlp 自身的 cookies、JS runtime 等要求。
 - 非 DSH 提供商走 OpenAI 兼容 Chat Completions 协议（非流式）；不支持 Azure 原生路由、Responses-only 模型或各家的专有特性。OpenAI 的预设模型名可能需要随时间更新，豆包需要你自己填写接入点/模型 ID。真实 API 调用取决于你的账号；测试套件用模拟 HTTP 响应覆盖了协议逻辑，DSH 默认模型路径有实时测试覆盖。
 - AI 输出因提供商和模型而异；插件只靠提示词要求“存疑标注”，无法核验模型生成内容的事实性。
+- **独立 CLI 限制**：AI 默认关闭；不能使用 DSH 默认模型，启用 AI 需要配置 API 提供商和环境变量 Key；CLI 没有保存 Key 的界面/凭据库（用环境变量）；一个 CLI 进程同时只跑一个任务，并且需要本机 shell 权限；ChatGPT / 豆包等纯网页版聊天不能直接调用本机 CLI，需要 MCP/远程桥接。
+- 插件本体（侧栏 UI 与 Agent 工具）仍依赖 DeepSeek Harness 运行；只有独立 CLI 不需要 DSH。
 
 ## 水印、署名与许可
 

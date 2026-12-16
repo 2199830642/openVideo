@@ -2,12 +2,12 @@
 
 > **Author & copyright holder:** 耳朵Kerber · © 2026 · MIT License
 
-**dsh-video-workbench** is a local AI video workbench with a sidebar panel. It works with multiple AI platforms: OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, any custom OpenAI-compatible endpoint, or DeepSeek Harness's own default model. Paste a video link and choose one of two actions:
+**dsh-video-workbench** is a local AI video workbench available in two forms: a **standalone command-line tool** (no DSH required) and a **DeepSeek Harness (DSH) sidebar plugin**. It works with multiple AI platforms: OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, any custom OpenAI-compatible endpoint, or DSH's own default model (inside DSH). Paste a video link and choose one of two actions:
 
 - **Download video** — save an MP4 (up to 1080p / 720p / best) or an MP3 audio file with local `yt-dlp`.
 - **Learn and analyze** — build a local study kit: subtitles, keyframe contact sheets, a measurable style breakdown, and an optional AI deep reading with any supported AI provider.
 
-No build step and no npm dependencies. The sidebar plugin runs inside DeepSeek Harness (DSH), while the local pipeline runs through external tools on your machine (`yt-dlp`, `ffmpeg`, optional `openai-whisper`). AI deep reading defaults to DSH's current model at no extra configuration; API keys for other providers are optional and stored securely in DSH credentials.
+No build step and no npm dependencies. The local pipeline runs through external tools on your machine (`yt-dlp`, `ffmpeg`, optional `openai-whisper`). Use the **standalone CLI** from any terminal or shell-capable AI agent, or install the sidebar plugin inside DeepSeek Harness (DSH).
 
 [中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Publishing notes](PUBLISHING.md)
 
@@ -15,27 +15,28 @@ No build step and no npm dependencies. The sidebar plugin runs inside DeepSeek H
 
 ## Features
 
-- **Left-sidebar entry** (`Video workbench`, film icon) with a full main panel: link inspection, options, live job progress, cancel button, tabbed results, history.
+- **Standalone CLI** (`bin/video-workbench.mjs`, command `video-workbench`): `status`, `list`, `probe`, `download`, `learn`, `result`, and `deep-analyze`, plus `--json` for machine-readable output. Runs on Windows, macOS, and Linux without DeepSeek Harness.
+- **DSH left-sidebar entry** (`Video workbench`, film icon) with a full main panel: link inspection, options, live job progress, cancel button, tabbed results, history.
 - **Link inspection**: title, uploader, duration, site, views/likes, chapters, description and subtitle availability.
 - **Download**: MP4 up to 1080p (default), 720p, best quality, or audio-only MP3; files land in the media library with metadata.
 - **Subtitles**: site/creator subtitles are preferred; when missing (or when *Force Whisper* is enabled) local **OpenAI Whisper** transcribes the audio. Outputs `transcript.srt`, `transcript.txt`, `transcript.json`.
 - **Keyframes and contact sheets**: 4×4 contact sheets with ASCII indexes. Reuses **dsh-bilibili-video-summary**'s helper when that plugin is installed, otherwise uses a bundled pipeline with the same output layout.
 - **Measurable style breakdown**: content form, sampling-based shot-change density, video specs, color palette and brightness/saturation/contrast, speech rate, subtitle length, hook/ending quotes, call-to-action cues, rough top terms, and a reusable imitation guide.
 - **Style report**: Markdown report (`report.md`) plus structured `analysis.json`, `result.json`, `meta.json`.
-- **Optional AI deep reading** (on by default): choose the backend in **Advanced options → AI model settings**:
+- **Optional AI deep reading** (DSH panel: on by default; CLI: off unless `--ai`): choose the backend in **Advanced options → AI model settings** (DSH panel) or with `--ai-provider` / environment variables (CLI):
   - **DSH default model** (default, no key needed) through DSH's `llm` service.
   - **OpenAI / ChatGPT API**, **Doubao / Volcengine Ark**, **DeepSeek**, or **custom OpenAI-compatible** Chat Completions APIs, with your own Base URL, model and API key.
   - The plugin sends the timestamped transcript excerpt (up to ~16,000 characters), metadata and computed metrics. If the model is unavailable, times out (150 s) or errors, the local report is still saved and the panel offers a retry. Uncheck the option to keep everything local.
   - API keys are stored in DSH's credential store (`dsh-video-workbench/ai-<provider>`) or read from environment variables; they are never written to the media library, `ai-config.json`, or generated results.
-- **Agent tool** `video_workbench` with the same operations (`status`, `probe`, `download`, `learn`, `job_status`, `cancel`, `result`, `deep_analyze`).
+- **Agent tool** `video_workbench` in DSH with the same operations (`status`, `probe`, `download`, `learn`, `job_status`, `cancel`, `result`, `deep_analyze`).
 - **Bilingual panel chrome** (Chinese / English). Generated analysis, subtitles and reports are currently Chinese.
 
 ## Requirements
 
 | Component | Needed for | Notes |
 | --- | --- | --- |
-| DeepSeek Harness | all | Tested with DSH 0.2.x on Windows; client/host APIs follow the standard bundle + Web slot contracts. |
-| Node.js ≥ 22 | host bundle | Used by DSH itself. Having `node` on `PATH` also enables yt-dlp's `--js-runtimes node` for sites that need a JS runtime (e.g. YouTube). |
+| DeepSeek Harness (DSH) | **DSH sidebar plugin only** | Not needed for the standalone CLI. Tested with DSH 0.2.x on Windows; client/host APIs follow the standard bundle + Web slot contracts. |
+| Node.js ≥ 22 | CLI and DSH bundle | Used by DSH itself and required for the CLI. Having `node` on `PATH` also enables yt-dlp's `--js-runtimes node` for sites that need a JS runtime (e.g. YouTube). |
 | [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) | download, probe, learn | Required. An `.exe` on `PATH` (Windows) or `yt-dlp` on `PATH` (macOS/Linux), or an explicit path in config. |
 | [`ffmpeg`](https://ffmpeg.org/) + `ffprobe` | learn (frames, color, cuts) and MP4/MP3 conversion | Required for the analysis pipeline. Both usually come with the same ffmpeg package. |
 | [OpenAI Whisper](https://github.com/openai/whisper) | transcribing videos without site subtitles | Optional. Install `openai-whisper` so `whisper` is on `PATH`, or point `whisperPython` / `whisperCommand` at your installation. Without it, videos with site subtitles still learn normally; videos without subtitles still get frames and metadata with a warning. |
@@ -73,6 +74,56 @@ pip install -U openai-whisper   # optional
 
 > On Windows the plugin intentionally discovers only real executables (`.exe`/`.com`) on `PATH`; `.cmd`/`.bat` shims cannot be spawned safely without a shell. If `yt-dlp` or `whisper` is installed only behind a `.cmd` shim, set `ytDlpCommand` / `whisperCommand` to the real `.exe`, or use the portable layout described below.
 
+## Standalone CLI (no DSH required)
+
+The repository ships a dependency-free CLI (`bin/video-workbench.mjs`) that uses the same local pipeline without DeepSeek Harness. It runs on **Windows, macOS, and Linux** with Node.js ≥ 22 and `yt-dlp` + `ffmpeg`/`ffprobe` on `PATH` (or configured). Whisper is optional. Any terminal or **local AI agent/tool that can execute shell commands** can call it; add `--json` for one machine-readable result on stdout (progress is suppressed).
+
+```bash
+git clone https://github.com/2199830642/openVideo.git
+cd openVideo
+
+node bin/video-workbench.mjs status
+node bin/video-workbench.mjs probe "https://www.bilibili.com/video/BV..."
+node bin/video-workbench.mjs download "https://www.bilibili.com/video/BV..." --quality 720
+node bin/video-workbench.mjs learn "https://www.bilibili.com/video/BV..." --every 3 --json
+node bin/video-workbench.mjs list
+node bin/video-workbench.mjs result <resultId>
+node bin/video-workbench.mjs deep-analyze <resultId> --json
+node bin/video-workbench.mjs --help
+```
+
+- Optional: run `npm link` once (no dependencies are installed) to get the `video-workbench` command, or keep using `node bin/video-workbench.mjs`.
+- Media library: `--library <dir>`, or `VIDEO_WORKBENCH_LIBRARY`, or the default `~/.dsh/video-workbench` (inside this project's source layout it uses `项目-视频学习台/02-媒体库`).
+- Output: text summaries for people; `--json` returns `{ ok, command, data }` or `{ ok: false, error, code }` with exit code 1. Usage errors exit 2.
+
+### AI in the CLI (off by default)
+
+**Without `--ai` (and without `deep-analyze`) the CLI makes no AI API call and uses no AI API key or token.** It only runs local tools (`yt-dlp`, `ffmpeg`, optional Whisper). `learn` defaults to `useAi: false` in the CLI.
+
+To generate an AI deep reading from the CLI, opt in with `--ai` and configure a direct **OpenAI-compatible API provider**. The DSH default model is not available outside DSH. API keys are read from **environment variables only** (never command-line flags); normal provider billing applies when AI is enabled:
+
+```bash
+# OpenAI / ChatGPT API
+OPENAI_API_KEY=sk-... node bin/video-workbench.mjs learn "URL" --ai --ai-provider openai --ai-model gpt-4o-mini
+
+# Doubao / Volcengine Ark (model = model name or inference endpoint ID)
+ARK_API_KEY=... node bin/video-workbench.mjs learn "URL" --ai --ai-provider doubao --ai-model ep-...
+
+# DeepSeek
+DEEPSEEK_API_KEY=... node bin/video-workbench.mjs learn "URL" --ai --ai-provider deepseek
+
+# Custom / local OpenAI-compatible (API key optional for keyless local servers)
+node bin/video-workbench.mjs learn "URL" --ai --ai-provider custom --ai-base-url http://127.0.0.1:11434/v1 --ai-model my-model
+
+# Retry/generate AI reading for an existing result
+OPENAI_API_KEY=sk-... node bin/video-workbench.mjs deep-analyze <resultId> --ai-provider openai --ai-model gpt-4o-mini --json
+```
+
+- `--ai-provider` / `--ai-base-url` / `--ai-model` are saved as non-secret settings in `<library>/ai-config.json`.
+- Environment equivalents: `VIDEO_WORKBENCH_AI_PROVIDER`, `VIDEO_WORKBENCH_AI_BASE_URL`, `VIDEO_WORKBENCH_AI_MODEL`; keys: `OPENAI_API_KEY`, `ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY`, `DEEPSEEK_API_KEY`, `VIDEO_WORKBENCH_AI_API_KEY`.
+- The standalone CLI has no DSH credential store, so panel-style saved keys are DSH-only; in the CLI use environment variables.
+- **Platform note:** the CLI works anywhere Node.js + yt-dlp + ffmpeg run, and any **shell-capable** AI client (local agent, IDE agent, DSH itself) can invoke it. Web-only browser chats such as ChatGPT or Doubao cannot execute commands on your computer by themselves; connecting those requires a shell-capable client or an MCP/remote wrapper in front of the CLI.
+
 ## Install the plugin in DSH
 
 ### From GitHub (recommended)
@@ -103,7 +154,7 @@ dsh plugin --profile desktop add dsh-video-workbench
 
 The package name `dsh-video-workbench` was unclaimed on npm at the time of writing; check again before publishing.
 
-## Usage
+## Usage in DSH (sidebar plugin)
 
 1. Click the film icon in the left sidebar to open **Video workbench**.
 2. Paste a video URL (Bilibili, YouTube, Douyin and other yt-dlp sites).
@@ -273,6 +324,7 @@ Precedence inside this layout: `yt-dlp.pyz` is run with the portable Python; Whi
 - When **AI deep reading** is enabled, the plugin sends the title, uploader, description (truncated), tags, chapters, a timestamped transcript excerpt (up to about 16,000 characters), and computed metrics to the selected model. With **DSH default** that goes through DSH's own `llm` service; with **OpenAI / Doubao / DeepSeek / custom** it goes directly to that provider's Chat Completions endpoint. Cancel the AI checkbox to skip the call entirely.
 - **API key handling:** keys entered in the panel are stored as a DSH credential record (`dsh-video-workbench/ai-<provider>`), never in `ai-config.json`, `result.json`, `analysis.json`, reports or job logs. Environment-based keys stay in the host process environment. The panel and agent status only expose whether a key is configured and its source (credential / env variable name), never the value.
 - AI deep reading does **not** send frames or images to the model; its visual remarks are based on computed metrics and are labelled as inference. Check the contact sheets and transcript for yourself.
+- **Standalone CLI:** without `--ai` (and without `deep-analyze`) no AI API is called and no AI API key is needed; only local tools run. With `--ai`, the transcript/metadata/metrics are sent directly to the provider configured with `--ai-provider` / environment variables, using the API key from the environment. The CLI does **not** use any GitHub token, DSH login, or DSH credential store and makes no GitHub API calls.
 - The HTTP API under `/api/video-workbench/*` uses DSH's connection admission (`connection.requestRejection`), serves files only from inside the library directory, and does not expose arbitrary filesystem paths.
 - Disabling the plugin removes the sidebar entry, routes and agent tool; files in the media library remain.
 
@@ -305,7 +357,17 @@ node scripts/smoke.mjs --url "https://www.bilibili.com/video/BV1g71vzmEf4/" --le
 # add --whisper to force Whisper, --keep to keep the temporary library for inspection
 ```
 
-CI (`.github/workflows/ci.yml`) runs checks and tests on Ubuntu and Windows with Node 22, runs the ffmpeg integration test on Ubuntu, and checks `npm pack --dry-run`.
+CLI smoke checks (no network needed for help/version):
+
+```bash
+node bin/video-workbench.mjs --version
+node bin/video-workbench.mjs --help
+node bin/video-workbench.mjs status --json
+# Real local pipeline test (uses a temporary library; no AI call without --ai):
+node bin/video-workbench.mjs learn "https://www.bilibili.com/video/BV1g71vzmEf4/" --library /tmp/video-library-test --json
+```
+
+CI (`.github/workflows/ci.yml`) runs checks and tests on Ubuntu and Windows with Node 22, runs the ffmpeg integration test on Ubuntu, and checks `npm pack --dry-run`. The unit suite also covers CLI argument parsing and command dispatch against a stub Workbench (including AI-off-by-default and AI-readiness errors).
 
 ## Troubleshooting
 
@@ -333,6 +395,8 @@ CI (`.github/workflows/ci.yml`) runs checks and tests on Ubuntu and Windows with
 - Not tested with all yt-dlp sites. The current live test target has been Bilibili; YouTube and other sites inherit yt-dlp's requirements (cookies, JS runtime, etc.).
 - Direct API providers use the OpenAI-compatible Chat Completions protocol (non-streaming); provider-specific features, Azure-native routes and Responses-only models are not handled. OpenAI's preset default model may need updating over time, and Doubao requires your own endpoint/model ID. Real provider calls depend on your API account; the test suite covers the protocol with mocked HTTP responses, while the DSH default model path is covered by live tests.
 - AI responses vary by provider and model; the plugin does not verify factual claims beyond the prompt's "mark uncertainty" instruction.
+- **Standalone CLI limits:** AI is off by default; the DSH default model is unavailable outside DSH, so CLI AI requires an API provider and an environment-variable key. There is no saved-key UI/credential store in the CLI (use env vars). The CLI runs one job per process and requires local shell access; browser-only ChatGPT/Doubao chats cannot directly invoke a local CLI without an MCP/remote bridge.
+- The plugin still requires DeepSeek Harness to render its sidebar UI and agent tool; only the standalone CLI runs without DSH.
 
 ## Watermark, attribution and license
 

@@ -28,9 +28,13 @@ assert.ok(pkg.dsh?.client?.platform === 'web');
 for (const exported of ['.', './client', './locale/*.json', './icon']) {
   assert.ok(pkg.exports?.[exported], `package.json exports missing ${exported}`);
 }
-for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE', 'README.md', 'README.zh-CN.md', 'lib/service.js', 'lib/frames.js']) {
+for (const file of ['index.js', 'client.js', 'bin/video-workbench.mjs', 'cordis.patch.yml', 'icon.svg', 'LICENSE', 'README.md', 'README.zh-CN.md', 'lib/service.js', 'lib/frames.js', 'lib/cli.js']) {
   assert.ok(fs.existsSync(path.join(ROOT, file)), `missing ${file}`);
 }
+assert.equal(pkg.bin?.['video-workbench'], 'bin/video-workbench.mjs');
+const cliBin = await read('bin/video-workbench.mjs');
+assert.match(cliBin, /^#!\/usr\/bin\/env node\r?\n\/\*![\s\S]*耳朵Kerber/);
+assert.match(cliBin, /runCli\(process\.argv\.slice\(2\)\)/);
 for (const file of pkg.files) {
   if (file.includes('*')) {
     const dir = path.dirname(file);
@@ -56,7 +60,7 @@ assert.match(patch, /id:\s*video-workbench/);
 assert.match(patch, /name:\s*['"]?dsh-video-workbench['"]?/);
 
 // Import every runtime module to catch syntax/import errors without spawning subprocesses.
-for (const moduleName of ['proc.js', 'errors.js', 'brand.js', 'subtitles.js', 'analyze.js', 'ai-providers.js', 'ai.js', 'toolchain.js', 'frames.js', 'service.js', 'http.js', 'tool.js']) {
+for (const moduleName of ['proc.js', 'errors.js', 'brand.js', 'subtitles.js', 'analyze.js', 'ai-providers.js', 'ai.js', 'toolchain.js', 'frames.js', 'service.js', 'http.js', 'tool.js', 'cli.js']) {
   await import(pathToFileURL(path.join(ROOT, 'lib', moduleName)).href);
 }
 const host = await import(pathToFileURL(path.join(ROOT, 'index.js')).href);

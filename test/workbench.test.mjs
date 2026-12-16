@@ -34,6 +34,7 @@ import { resolveToolchain, whichSync, buildEnv, expandHome } from '../lib/toolch
 import { planFrameInterval, cellSizeFor, extractFrames, makeContactSheets } from '../lib/frames.js';
 import { registerVideoWorkbenchRoutes } from '../lib/http.js';
 import { runCommand } from '../lib/proc.js';
+import { CLI_VERSION, parseArgs, runCli } from '../lib/cli.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -767,6 +768,135 @@ test('HTTP routes gate auth, validate requests, and dispatch to the workbench', 
   assert.ok(wb.calls.length >= 7);
 });
 
+// --------------------------------------------------------------------------- standalone CLI
+
+test('CLI parses options, reports usage errors, and prints help/version', async () => {
+  const learn = parseArgs(['learn', 'https://example.com/v', '--ai', '--every', '2', '--json', '--library', '/tmp/lib']);
+  assert.equal(learn.command, 'learn');
+  assert.equal(learn.positional, 'https://example.com/v');
+  assert.deepEqual(learn.flags, { ai: true, every: 2, json: true, library: '/tmp/lib' });
+  const probe = parseArgs(['probe', 'https://example.com/v', '--cookies-browser=edge']);
+  assert.equal(probe.flags.cookiesBrowser, 'edge');
+  assert.throws(() => parseArgs(['nope']), /Unknown command/);
+  assert.throws(() => parseArgs(['probe']), /exactly one argument/);
+  assert.throws(() => parseArgs(['learn', 'u', '--unknown']), /Unknown option/);
+  assert.throws(() => parseArgs(['learn', 'u', '--ai', '--no-ai']), /either --ai or --no-ai/);
+  assert.throws(() => parseArgs(['learn', 'u', '--every', '0']), /between 1 and 30/);
+  assert.throws(() => parseArgs(['learn', 'u', '--ai-provider', 'invalid']), /Unsupported --ai-provider/);
+  assert.throws(() => parseArgs(['probe', 'u', '--library']), /requires a value/);
+  const output = [];
+  const code = await runCli(['--version'], { out: (line) => output.push(line), err: (line) => output.push(line) });
+  assert.equal(code, 0);
+  assert.match(output.join('\n'), new RegExp(`video-workbench ${CLI_VERSION.replaceAll('.', '\\.')}`));
+  const helpOut = [];
+  const helpCode = await runCli(['--help'], { out: (line) => helpOut.push(line), err: (line) => helpOut.push(line) });
+  assert.equal(helpCode, 0);
+  assert.match(helpOut.join('\n'), /Standalone|standalone/);
+  assert.match(helpOut.join('\n'), /deep-analyze/);
+  const badOut = [];
+  const badCode = await runCli(['nope', '--json'], { out: (line) => badOut.push(line), err: (line) => badOut.push(line) });
+  assert.equal(badCode, 2);
+  assert.equal(JSON.parse(badOut.join('\n')).code, 'USAGE_ERROR');
+});
+
+test('CLI commands run against the Workbench service with JSON output and AI off by default', async () => {
+  const calls = [];
+  const learnResult = makeResultFixture({
+    headline: '教程 / 演示', tags: [], blueprint: [], confidenceNote: '',
+  }, '/tmp/learn');
+  learnResult.type = 'learn';
+  learnResult.id = 'learn-cli';
+  learnResult.visuals = { framesCount: 3, sheetsCount: 1, cover: 'learning/x/frames/f_00001.jpg' };
+  let aiReady = false;
+  const fakeWorkbench = {
+    async state() {
+      return {
+        toolchain: { ytDlp: { ok: true, version: '2026.01' }, ffmpeg: { ok: true }, whisper: { ok: true, model: 'small' }, summary: { mode: 'builtin' } },
+        libraryDir: '/tmp/lib', ai: { provider: 'dsh', ready: false, defaultModel: '' }, activeJob: null,
+        history: [{ id: 'learn-cli', type: 'learn', title: 't', updatedAt: '2026-01-01T00:00:00Z' }],
+      };
+    },
+    async probe(args) { calls.push(['probe', args]); return { title: 'Probe title', uploader: 'u', durationClock: '0:10', duration: 10, site: 'x', url: args.url, subtitleLangs: [], autoSubtitleLangs: [] }; },
+    async startJob(args) {
+      calls.push(['startJob', args]);
+      return { id: 'job-cli', status: 'queued' };
+    },
+    getJob(id) { calls.push(['getJob', id]); return { id, status: 'done', stageLabel: '完成', percent: 100, resultId: 'learn-cli' }; },
+    async getResult(id) { calls.push(['getResult', id]); return learnResult; },
+    async deepAnalyzeResult(id) { calls.push(['deepAnalyzeResult', id]); return learnResult; },
+    async aiStatus() { return aiReady ? { provider: 'openai', model: 'gpt-test', ready: true, warning: '' } : { provider: 'dsh', ready: false, warning: '' }; },
+    async saveAiSettings(args) { calls.push(['saveAiSettings', args]); aiReady = true; return { provider: args.provider, model: args.model, ready: true }; },
+    dispose() { calls.push(['dispose']); },
+  };
+  const makeDeps = () => {
+    const out = [];
+    const err = [];
+    return {
+      out, err,
+      deps: {
+        out: (line) => out.push(line),
+        err: (line) => err.push(line),
+        sleep: async () => {},
+        createWorkbench: (config) => { calls.push(['createWorkbench', config]); return fakeWorkbench; },
+      },
+    };
+  };
+
+  let { out, err, deps } = makeDeps();
+  let code = await runCli(['learn', 'https://example.com/v', '--json', '--library', '/tmp/lib'], deps);
+  assert.equal(code, 0, err.join('\n'));
+  const learnOut = JSON.parse(out.join('\n'));
+  assert.equal(learnOut.ok, true);
+  assert.equal(learnOut.command, 'learn');
+  assert.equal(learnOut.data.result.id, 'learn-cli');
+  const start = calls.find(([name]) => name === 'startJob');
+  assert.equal(start[1].useAi, false);
+  assert.equal(start[1].every, undefined);
+  assert.ok(calls.some(([name]) => name === 'dispose'));
+
+  // --ai with flags saves non-secret settings, requires readiness, and enables useAi.
+  calls.length = 0;
+  ({ out, err, deps } = makeDeps());
+  code = await runCli(['learn', 'https://example.com/v', '--ai', '--ai-provider', 'openai', '--ai-model', 'gpt-test', '--json'], deps);
+  assert.equal(code, 0, err.join('\n'));
+  const saved = calls.find(([name]) => name === 'saveAiSettings');
+  assert.equal(saved[1].provider, 'openai');
+  assert.equal(saved[1].model, 'gpt-test');
+  const aiStart = calls.find(([name]) => name === 'startJob');
+  assert.equal(aiStart[1].useAi, true);
+
+  // When AI is not ready, --ai fails early without starting a job.
+  calls.length = 0;
+  aiReady = false;
+  ({ out, err, deps } = makeDeps());
+  code = await runCli(['learn', 'https://example.com/v', '--ai', '--json'], deps);
+  assert.equal(code, 1);
+  assert.equal(JSON.parse(out.join('\n')).code, 'AI_NOT_READY');
+  assert.equal(calls.some(([name]) => name === 'startJob'), false);
+
+  // status / probe / deep-analyze JSON paths.
+  calls.length = 0;
+  aiReady = true;
+  ({ out, err, deps } = makeDeps());
+  code = await runCli(['status', '--json'], deps);
+  assert.equal(code, 0);
+  assert.equal(JSON.parse(out.join('\n')).data.libraryDir, '/tmp/lib');
+  ({ out, err, deps } = makeDeps());
+  code = await runCli(['probe', 'https://example.com/v', '--json'], deps);
+  assert.equal(code, 0);
+  assert.equal(JSON.parse(out.join('\n')).data.info.title, 'Probe title');
+  ({ out, err, deps } = makeDeps());
+  code = await runCli(['deep-analyze', 'learn-cli', '--json'], deps);
+  assert.equal(code, 0);
+  assert.ok(calls.some(([name, id]) => name === 'deepAnalyzeResult' && id === 'learn-cli'));
+
+  // Usage errors in JSON mode remain parseable and exit 2.
+  ({ out, err, deps } = makeDeps());
+  code = await runCli(['learn', 'https://example.com/v', '--every', 'bad', '--json'], deps);
+  assert.equal(code, 2);
+  assert.equal(JSON.parse(out.join('\n')).ok, false);
+});
+
 // --------------------------------------------------------------------------- client bundle, manifest, and package metadata
 
 test('client bundle registers the sidebar entry and main panel through the module loader', async () => {
@@ -833,8 +963,9 @@ test('package manifest, locales, icon, and entry files are consistent', async ()
   assert.equal(pkg.author, '耳朵Kerber');
   assert.match(await fsp.readFile(path.join(ROOT, 'LICENSE'), 'utf8'), /Copyright \(c\) 2026 耳朵Kerber/);
   assert.ok(pkg.dsh.bundle.patch && pkg.dsh.client);
+  assert.equal(pkg.bin?.['video-workbench'], 'bin/video-workbench.mjs');
   for (const exported of ['.', './client', './locale/*.json', './icon']) assert.ok(pkg.exports[exported], `missing export ${exported}`);
-  for (const relative of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'lib/service.js', 'README.md', 'LICENSE']) {
+  for (const relative of ['index.js', 'client.js', 'bin/video-workbench.mjs', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'lib/service.js', 'lib/cli.js', 'README.md', 'LICENSE']) {
     assert.ok(fs.existsSync(path.join(ROOT, relative)), `missing ${relative}`);
   }
   for (const lang of ['zh', 'en']) {

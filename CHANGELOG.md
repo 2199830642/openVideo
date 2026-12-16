@@ -1,10 +1,23 @@
 # Changelog
 
-## 0.3.1 — 2026-12-16
+## 0.4.0 — 2026-12-16
+
+### Added
+
+- **Standalone CLI** (`bin/video-workbench.mjs`, also wired as the `video-workbench` bin): run the video workbench without DeepSeek Harness:
+  - `status`, `list`, `probe <url>`, `download <url>`, `learn <url>`, `result <id>`, `deep-analyze <id>`
+  - `--json` for machine-readable output (progress goes to stderr / is suppressed), `--library <dir>`, `--every`, `--lang`, `--force-whisper`, `--cookies-browser`, `--quality`
+  - AI is **off by default** in the CLI (`--ai` opts in). Uses direct OpenAI-compatible API providers (OpenAI/ChatGPT, Doubao, DeepSeek, custom) with environment-variable keys; the DSH default model is unavailable outside DSH.
+  - CLI settings can be given with `--ai-provider` / `--ai-base-url` / `--ai-model` (saved to the library's `ai-config.json`) or environment variables. API keys are never accepted as command-line flags; use `OPENAI_API_KEY`, `ARK_API_KEY` / `DOUBAO_API_KEY` / `VOLCENGINE_API_KEY`, `DEEPSEEK_API_KEY`, or `VIDEO_WORKBENCH_AI_API_KEY`.
+- Provider-neutral branding ("Video Workbench") and CLI documentation in both READMEs; package metadata (`bin`, keywords, repository links) updated.
 
 ### Changed
 
-- Rebranded the README titles, introductions, package description, and keywords from a DSH-first framing to a provider-neutral **Video Workbench** that works with OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, any OpenAI-compatible endpoint, and DSH's default model. DeepSeek Harness remains documented as the sidebar plugin host and is still required to run the plugin.
+- Rebranded the README titles, introductions, package description, and keywords from a DSH-first framing to a provider-neutral **Video Workbench** (standalone CLI + DSH sidebar plugin) that works with OpenAI (ChatGPT API), Doubao (Volcengine Ark), DeepSeek, any OpenAI-compatible endpoint, and DSH's default model. DeepSeek Harness remains documented as the sidebar plugin host and is still required to run the sidebar UI and agent tool.
+
+## 0.3.1 — 2026-12-16 (superseded by 0.4.0)
+
+- Intermediate local-only rebranding commit (never released); its documentation changes are included in 0.4.0.
 
 ## 0.3.0 — 2026-12-16
 
